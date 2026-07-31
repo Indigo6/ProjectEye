@@ -52,12 +52,8 @@ jobs:
       - name: Build arm64 app and disk image
         run: ./scripts/package-macos.sh
 
-      - name: Verify architecture and bundle
-        run: |
-          file "dist/macos-arm64/Project Eye.app/Contents/MacOS/ProjectEye"
-          file "dist/macos-arm64/Project Eye.app/Contents/MacOS/ProjectEye" | grep -q "arm64"
-          plutil -lint "dist/macos-arm64/Project Eye.app/Contents/Info.plist"
-          codesign --verify --deep --strict "dist/macos-arm64/Project Eye.app"
+      - name: Verify DMG layout and launch app
+        run: ./scripts/verify-macos-package.sh
 
       - name: Upload macOS package
         uses: actions/upload-artifact@v4

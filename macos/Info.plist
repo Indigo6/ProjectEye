@@ -10,6 +10,8 @@
     <string>com.projecteye.app</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
+    <key>CFBundleIconFile</key>
+    <string>ProjectEye</string>
     <key>CFBundleName</key>
     <string>Project Eye</string>
     <key>CFBundlePackageType</key>
