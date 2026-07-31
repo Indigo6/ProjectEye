@@ -44,7 +44,11 @@ fi
 codesign --verify --deep --strict "$installed_app"
 file "$installed_app/Contents/MacOS/ProjectEye" | grep -q "arm64"
 
-PROJECT_EYE_UI_TEST=1 "$installed_app/Contents/MacOS/ProjectEye" >"$install_root/launch.log" 2>&1 &
+ui_result="$install_root/ui-result"
+open -n -W \
+  --env PROJECT_EYE_UI_TEST=1 \
+  --env PROJECT_EYE_UI_TEST_RESULT="$ui_result" \
+  "$installed_app" >"$install_root/launch.log" 2>&1 &
 app_pid=$!
 for _ in {1..15}; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
@@ -62,7 +66,11 @@ if ! wait "$app_pid"; then
   exit 1
 fi
 app_pid=""
-grep -q "Project Eye main window is visible" "$install_root/launch.log"
+if [[ "$(cat "$ui_result" 2>/dev/null || true)" != "visible" ]]; then
+  echo "Project Eye did not report a visible main window" >&2
+  sed -n '1,200p' "$install_root/launch.log" >&2
+  exit 1
+fi
 hdiutil detach "$device" -force -quiet || true
 device=""
 rmdir "$mount_point" 2>/dev/null || true

@@ -130,14 +130,22 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func runUISmokeTestIfRequested() {
-        guard ProcessInfo.processInfo.environment["PROJECT_EYE_UI_TEST"] == "1" else {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["PROJECT_EYE_UI_TEST"] == "1" else {
             return
         }
+        let resultPath = environment["PROJECT_EYE_UI_TEST_RESULT"]
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             guard self?.mainWindow?.window?.isVisible == true else {
+                if let resultPath {
+                    try? "not-visible\n".write(toFile: resultPath, atomically: true, encoding: .utf8)
+                }
                 fputs("Project Eye main window is not visible\n", stderr)
                 exit(1)
+            }
+            if let resultPath {
+                try? "visible\n".write(toFile: resultPath, atomically: true, encoding: .utf8)
             }
             print("Project Eye main window is visible")
             exit(0)
