@@ -24,9 +24,12 @@ enum SystemActivity {
                 ownerPID == Int(app.processIdentifier),
                 let layer = window[kCGWindowLayer as String] as? Int,
                 layer == 0,
-                let boundsDictionary = window[kCGWindowBounds as String] as? CFDictionary,
-                let bounds = CGRect(dictionaryRepresentation: boundsDictionary)
+                let boundsObject = window[kCGWindowBounds as String]
             else { continue }
+            let boundsDictionary = boundsObject as! CFDictionary
+            guard let bounds = CGRect(dictionaryRepresentation: boundsDictionary) else {
+                continue
+            }
             if NSScreen.screens.contains(where: {
                 abs($0.frame.width - bounds.width) < 3 &&
                 abs($0.frame.height - bounds.height) < 3
