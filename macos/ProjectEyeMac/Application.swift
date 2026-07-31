@@ -41,8 +41,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains("--self-test") {
             runSelfTest()
-            NSApp.terminate(nil)
-            return
+            exit(0)
         }
 
         NSApp.setActivationPolicy(.accessory)
