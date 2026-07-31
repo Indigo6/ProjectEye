@@ -12,6 +12,86 @@ final class ActionButton: NSButton {
     @objc private func performAction() { handler?() }
 }
 
+final class MainWindowController: NSWindowController {
+    private let stateLabel = NSTextField(labelWithString: "准备中…")
+    private let countdownLabel = NSTextField(labelWithString: "20:00")
+    private let modeLabel = NSTextField(labelWithString: "20-20-20 护眼模式")
+
+    init(
+        togglePause: @escaping () -> Void,
+        restNow: @escaping () -> Void,
+        showStatistics: @escaping () -> Void,
+        showPreferences: @escaping () -> Void
+    ) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Project Eye"
+        window.minSize = NSSize(width: 480, height: 360)
+        window.isReleasedWhenClosed = false
+        super.init(window: window)
+
+        let icon = NSTextField(labelWithString: "😎")
+        icon.font = .systemFont(ofSize: 58)
+        icon.alignment = .center
+
+        let title = NSTextField(labelWithString: "Project Eye")
+        title.font = .systemFont(ofSize: 28, weight: .semibold)
+        title.alignment = .center
+
+        modeLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        modeLabel.textColor = .secondaryLabelColor
+        modeLabel.alignment = .center
+
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 68, weight: .light)
+        countdownLabel.textColor = .controlAccentColor
+        countdownLabel.alignment = .center
+
+        stateLabel.font = .systemFont(ofSize: 14)
+        stateLabel.textColor = .secondaryLabelColor
+        stateLabel.alignment = .center
+
+        let actions = NSStackView(views: [
+            ActionButton(title: "暂停/继续", handler: togglePause),
+            ActionButton(title: "立即休息", handler: restNow),
+            ActionButton(title: "数据统计", handler: showStatistics),
+            ActionButton(title: "设置", handler: showPreferences)
+        ])
+        actions.orientation = .horizontal
+        actions.alignment = .centerY
+        actions.spacing = 12
+
+        let hint = NSTextField(
+            wrappingLabelWithString: "应用关闭窗口后仍会在菜单栏运行。再次点击 Dock 图标或菜单栏中的“打开主窗口”即可恢复。"
+        )
+        hint.font = .systemFont(ofSize: 12)
+        hint.textColor = .tertiaryLabelColor
+        hint.alignment = .center
+        hint.maximumNumberOfLines = 2
+
+        let stack = NSStackView(views: [
+            icon, title, modeLabel, countdownLabel, stateLabel, actions, hint
+        ])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 14
+        stack.edgeInsets = NSEdgeInsets(top: 26, left: 30, bottom: 24, right: 30)
+        window.contentView = stack
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func update(status: String, countdown: String, paused: Bool, tomato: Bool) {
+        stateLabel.stringValue = status
+        countdownLabel.stringValue = countdown
+        modeLabel.stringValue = tomato ? "番茄时钟模式" : "20-20-20 护眼模式"
+        countdownLabel.textColor = paused ? .secondaryLabelColor : .controlAccentColor
+    }
+}
+
 final class BreakWindowController: NSWindowController {
     let countdownLabel = NSTextField(labelWithString: "")
     private let settings: AppSettings

@@ -23,6 +23,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private var tomatoItem: NSMenuItem!
     private var tickTimer: Timer?
     private var breakWindows: [BreakWindowController] = []
+    private var mainWindow: MainWindowController?
     private var preferencesWindow: PreferencesWindowController?
     private var statisticsWindow: StatisticsWindowController?
     private var eyeTestWindow: EyeTestWindowController?
@@ -44,11 +45,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             exit(0)
         }
 
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(.regular)
         notificationService.requestAuthorization()
         configureStatusItem()
         configureShortcuts()
         applyAppearance()
+        configureMainWindow()
         resetCurrentMode(countRestart: false)
         tickTimer = Timer.scheduledTimer(
             timeInterval: 1,
@@ -59,11 +61,31 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         )
         RunLoop.main.add(tickTimer!, forMode: .common)
         updateStatus()
+        showMainWindow()
+        runUISmokeTestIfRequested()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         tickTimer?.invalidate()
         shortcutMonitor.stop()
+    }
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication,
+        hasVisibleWindows flag: Bool
+    ) -> Bool {
+        showMainWindow()
+        return true
+    }
+
+    private func configureMainWindow() {
+        mainWindow = MainWindowController(
+            togglePause: { [weak self] in self?.togglePause() },
+            restNow: { [weak self] in self?.showBreakPrompt() },
+            showStatistics: { [weak self] in self?.showStatistics() },
+            showPreferences: { [weak self] in self?.showPreferences() }
+        )
+        mainWindow?.window?.center()
     }
 
     private func configureStatusItem() {
@@ -72,6 +94,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         statusItem.button?.toolTip = "Project Eye"
 
         let menu = NSMenu()
+        menu.addItem(menuItem("打开主窗口", #selector(showMainWindow), key: "o"))
+        menu.addItem(.separator())
         statusLabel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         statusLabel.isEnabled = false
         menu.addItem(statusLabel)
@@ -97,6 +121,27 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             keyEquivalent: "q"
         ))
         statusItem.menu = menu
+    }
+
+    @objc private func showMainWindow() {
+        mainWindow?.showWindow(nil)
+        mainWindow?.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func runUISmokeTestIfRequested() {
+        guard ProcessInfo.processInfo.environment["PROJECT_EYE_UI_TEST"] == "1" else {
+            return
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard self?.mainWindow?.window?.isVisible == true else {
+                fputs("Project Eye main window is not visible\n", stderr)
+                exit(1)
+            }
+            print("Project Eye main window is visible")
+            exit(0)
+        }
     }
 
     private func menuItem(
@@ -398,6 +443,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         statusItem.button?.title = icon
         pauseItem.title = isPaused ? "继续计时" : "暂停计时"
         tomatoItem.state = settings.tomatoEnabled ? .on : .off
+        mainWindow?.update(
+            status: statusLabel.title,
+            countdown: format(seconds: remaining),
+            paused: isPaused || wasAway || !settings.remindersEnabled,
+            tomato: settings.tomatoEnabled
+        )
     }
 
     private func format(seconds: Int) -> String {

@@ -37,22 +37,33 @@ installed_app="$install_root/Project Eye.app"
 cp -R "$mount_point/Project Eye.app" "$installed_app"
 
 plutil -lint "$installed_app/Contents/Info.plist"
+if plutil -extract LSUIElement raw "$installed_app/Contents/Info.plist" >/dev/null 2>&1; then
+  echo "Project Eye is incorrectly configured as a Dock-less UI element" >&2
+  exit 1
+fi
 codesign --verify --deep --strict "$installed_app"
 file "$installed_app/Contents/MacOS/ProjectEye" | grep -q "arm64"
 
-"$installed_app/Contents/MacOS/ProjectEye" >"$install_root/launch.log" 2>&1 &
+PROJECT_EYE_UI_TEST=1 "$installed_app/Contents/MacOS/ProjectEye" >"$install_root/launch.log" 2>&1 &
 app_pid=$!
-sleep 5
-if ! kill -0 "$app_pid" 2>/dev/null; then
-  echo "Project Eye exited during launch smoke test" >&2
+for _ in {1..15}; do
+  if ! kill -0 "$app_pid" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if kill -0 "$app_pid" 2>/dev/null; then
+  echo "Project Eye UI smoke test did not finish" >&2
+  exit 1
+fi
+if ! wait "$app_pid"; then
+  echo "Project Eye failed its main-window smoke test" >&2
   sed -n '1,200p' "$install_root/launch.log" >&2
   exit 1
 fi
-
-kill "$app_pid"
-wait "$app_pid" 2>/dev/null || true
 app_pid=""
+grep -q "Project Eye main window is visible" "$install_root/launch.log"
 hdiutil detach "$device" -force -quiet || true
 device=""
 rmdir "$mount_point" 2>/dev/null || true
-echo "Project Eye DMG layout and launch smoke test passed"
+echo "Project Eye DMG layout, Dock configuration, and visible-window smoke test passed"
