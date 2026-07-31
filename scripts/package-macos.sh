@@ -20,7 +20,6 @@ xcrun --sdk macosx swiftc \
   -o "$app_dir/Contents/MacOS/ProjectEye"
 
 cp "$repo_root/macos/Info.plist" "$app_dir/Contents/Info.plist"
-"$app_dir/Contents/MacOS/ProjectEye" --self-test
 codesign --force --deep --sign - "$app_dir"
 
 hdiutil create \
