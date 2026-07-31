@@ -11,11 +11,14 @@ app_pid=""
 cleanup() {
   if [[ -n "$app_pid" ]] && kill -0 "$app_pid" 2>/dev/null; then
     kill "$app_pid" 2>/dev/null || true
+    wait "$app_pid" 2>/dev/null || true
   fi
   if [[ -n "$device" ]]; then
-    hdiutil detach "$device" -quiet || true
+    hdiutil detach "$device" -force -quiet || true
+    device=""
   fi
-  rm -rf "$mount_point" "$install_root"
+  rmdir "$mount_point" 2>/dev/null || true
+  rm -rf "$install_root" 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -47,6 +50,9 @@ if ! kill -0 "$app_pid" 2>/dev/null; then
 fi
 
 kill "$app_pid"
-wait "$app_pid" || true
+wait "$app_pid" 2>/dev/null || true
 app_pid=""
+hdiutil detach "$device" -quiet
+device=""
+rmdir "$mount_point"
 echo "Project Eye DMG layout and launch smoke test passed"
