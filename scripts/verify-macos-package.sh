@@ -52,7 +52,7 @@ fi
 kill "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
-hdiutil detach "$device" -quiet
+hdiutil detach "$device" -force -quiet || true
 device=""
-rmdir "$mount_point"
+rmdir "$mount_point" 2>/dev/null || true
 echo "Project Eye DMG layout and launch smoke test passed"
