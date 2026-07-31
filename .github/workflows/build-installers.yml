@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - master
+      - "agent/**"
     tags:
       - "v*"
   pull_request:
