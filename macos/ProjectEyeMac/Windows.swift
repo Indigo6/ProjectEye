@@ -1,0 +1,522 @@
+import AppKit
+
+final class ActionButton: NSButton {
+    var handler: (() -> Void)?
+
+    convenience init(title: String, handler: @escaping () -> Void) {
+        self.init(title: title, target: nil, action: #selector(performAction))
+        self.handler = handler
+        target = self
+    }
+
+    @objc private func performAction() { handler?() }
+}
+
+final class BreakWindowController: NSWindowController {
+    let countdownLabel = NSTextField(labelWithString: "")
+    private let settings: AppSettings
+
+    init(
+        screen: NSScreen,
+        settings: AppSettings,
+        beginRest: @escaping () -> Void,
+        skipRest: @escaping () -> Void
+    ) {
+        self.settings = settings
+        let window = NSWindow(
+            contentRect: screen.frame,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false,
+            screen: screen
+        )
+        window.level = .screenSaver
+        window.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(
+            settings.overlayOpacity
+        )
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.isOpaque = false
+        window.ignoresMouseEvents = settings.clickThroughOverlay && !settings.askBeforeRest
+
+        let content = NSView(frame: screen.frame)
+        content.autoresizingMask = [.width, .height]
+
+        let title = NSTextField(labelWithString: settings.overlayTitle)
+        title.font = .systemFont(ofSize: settings.overlayTextSize, weight: .semibold)
+        title.textColor = .labelColor
+        title.alignment = .center
+
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 76, weight: .light)
+        countdownLabel.textColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
+        countdownLabel.alignment = .center
+
+        let hint = NSTextField(wrappingLabelWithString: settings.overlayMessage)
+        hint.font = .systemFont(ofSize: 18)
+        hint.textColor = .secondaryLabelColor
+        hint.alignment = .center
+        hint.maximumNumberOfLines = 3
+
+        var views: [NSView] = [title, countdownLabel, hint]
+        if settings.askBeforeRest {
+            let restButton = ActionButton(title: "开始休息", handler: beginRest)
+            restButton.bezelStyle = .rounded
+            restButton.keyEquivalent = "\r"
+            var buttons: [NSView] = [restButton]
+            if !settings.disableSkip {
+                let skipButton = ActionButton(title: "跳过", handler: skipRest)
+                skipButton.bezelStyle = .rounded
+                skipButton.keyEquivalent = "\u{1b}"
+                buttons.append(skipButton)
+            }
+            let row = NSStackView(views: buttons)
+            row.orientation = .horizontal
+            row.spacing = 16
+            views.append(row)
+        }
+
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 24
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 40),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
+            title.widthAnchor.constraint(greaterThanOrEqualToConstant: 520),
+            hint.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+            countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
+        ])
+        window.contentView = content
+        super.init(window: window)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func present(animated: Bool) {
+        guard let window else { return }
+        if animated {
+            window.alphaValue = 0
+            showWindow(nil)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.3
+                window.animator().alphaValue = 1
+            }
+        } else {
+            showWindow(nil)
+        }
+    }
+}
+
+final class PreferencesWindowController: NSWindowController {
+    var onSave: ((AppSettings) -> Void)?
+    var onPreview: ((AppSettings) -> Void)?
+    private var settings: AppSettings
+
+    private let workMinutes = NSTextField()
+    private let restSeconds = NSTextField()
+    private let reminders = NSButton(checkboxWithTitle: "启用护眼提醒", target: nil, action: nil)
+    private let sound = NSButton(checkboxWithTitle: "休息结束播放声音", target: nil, action: nil)
+    private let soundPath = NSTextField()
+    private let statistics = NSButton(checkboxWithTitle: "记录统计数据", target: nil, action: nil)
+    private let leaveDetection = NSButton(checkboxWithTitle: "离开电脑时暂停计时", target: nil, action: nil)
+    private let idleThreshold = NSTextField()
+    private let launchAtLogin = NSButton(checkboxWithTitle: "登录时自动启动", target: nil, action: nil)
+
+    private let fullscreenSkip = NSButton(checkboxWithTitle: "前台应用全屏时跳过提醒", target: nil, action: nil)
+    private let processSkip = NSButton(checkboxWithTitle: "启用进程白名单", target: nil, action: nil)
+    private let processList = NSTextField()
+    private let disableSkip = NSButton(checkboxWithTitle: "禁止跳过休息", target: nil, action: nil)
+    private let askBeforeRest = NSButton(checkboxWithTitle: "开始休息前询问", target: nil, action: nil)
+    private let autoStart = NSButton(checkboxWithTitle: "询问超时后自动开始休息", target: nil, action: nil)
+    private let promptTimeout = NSTextField()
+    private let clickThrough = NSButton(checkboxWithTitle: "直接休息时允许鼠标穿透", target: nil, action: nil)
+
+    private let preAlert = NSButton(checkboxWithTitle: "启用预提醒通知", target: nil, action: nil)
+    private let preAlertSeconds = NSTextField()
+    private let preAlertSound = NSButton(checkboxWithTitle: "预提醒播放声音", target: nil, action: nil)
+    private let preAlertTitle = NSTextField()
+    private let preAlertMessage = NSTextField()
+
+    private let theme = NSPopUpButton()
+    private let autoDark = NSButton(checkboxWithTitle: "按时间自动使用深色外观", target: nil, action: nil)
+    private let darkStart = NSTextField()
+    private let darkEnd = NSTextField()
+    private let accent = NSTextField()
+    private let opacity = NSTextField()
+    private let overlayTitle = NSTextField()
+    private let overlayMessage = NSTextField()
+    private let textSize = NSTextField()
+    private let animations = NSButton(checkboxWithTitle: "启用淡入动画", target: nil, action: nil)
+    private let language = NSPopUpButton()
+
+    private let tomato = NSButton(checkboxWithTitle: "启用番茄时钟模式", target: nil, action: nil)
+    private let tomatoWork = NSTextField()
+    private let tomatoShort = NSTextField()
+    private let tomatoLong = NSTextField()
+    private let tomatoInteractive = NSButton(checkboxWithTitle: "阶段切换时弹出交互提示", target: nil, action: nil)
+    private let tomatoStartSound = NSButton(checkboxWithTitle: "工作开始声音", target: nil, action: nil)
+    private let tomatoEndSound = NSButton(checkboxWithTitle: "工作结束声音", target: nil, action: nil)
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 620),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Project Eye 设置"
+        window.minSize = NSSize(width: 620, height: 500)
+        super.init(window: window)
+        configure()
+        loadValues()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func configure() {
+        guard let content = window?.contentView else { return }
+        let tabs = NSTabView()
+        tabs.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(tabs)
+
+        tabs.addTabViewItem(tab(title: "通用", rows: [
+            row("提醒间隔（分钟）", workMinutes),
+            row("休息时长（秒）", restSeconds),
+            single(reminders), single(sound),
+            row("自定义声音路径", soundPath),
+            single(statistics), single(leaveDetection),
+            row("离开判定（秒）", idleThreshold),
+            single(launchAtLogin)
+        ]))
+        tabs.addTabViewItem(tab(title: "行为", rows: [
+            single(fullscreenSkip), single(processSkip),
+            row("白名单（逗号分隔）", processList),
+            single(disableSkip), single(askBeforeRest), single(autoStart),
+            row("询问超时（秒）", promptTimeout),
+            single(clickThrough),
+            single(preAlert),
+            row("提前通知（秒）", preAlertSeconds),
+            single(preAlertSound),
+            row("通知标题", preAlertTitle),
+            row("通知内容", preAlertMessage)
+        ]))
+        tabs.addTabViewItem(tab(title: "外观", rows: [
+            row("主题", theme),
+            single(autoDark),
+            row("深色开始（0–23 时）", darkStart),
+            row("深色结束（0–23 时）", darkEnd),
+            row("强调色（#RRGGBB）", accent),
+            row("遮罩透明度（0.25–1）", opacity),
+            row("提醒标题", overlayTitle),
+            row("提醒内容", overlayMessage),
+            row("标题字号", textSize),
+            single(animations),
+            row("语言", language),
+            single(ActionButton(title: "预览提醒窗口") { [weak self] in
+                guard let self else { return }
+                self.onPreview?(self.collectValues())
+            })
+        ]))
+        tabs.addTabViewItem(tab(title: "番茄钟", rows: [
+            single(tomato),
+            row("工作时间（分钟）", tomatoWork),
+            row("短休息（分钟）", tomatoShort),
+            row("长休息（分钟）", tomatoLong),
+            single(tomatoInteractive),
+            single(tomatoStartSound),
+            single(tomatoEndSound),
+            row("暂停/继续快捷键", NSTextField(labelWithString: "⌥⌘P")),
+            row("立即休息快捷键", NSTextField(labelWithString: "⌥⌘R")),
+            row("切换番茄钟快捷键", NSTextField(labelWithString: "⌥⌘T"))
+        ]))
+
+        let save = ActionButton(title: "保存") { [weak self] in
+            guard let self else { return }
+            let value = self.collectValues()
+            self.onSave?(value)
+            self.close()
+        }
+        save.keyEquivalent = "\r"
+        save.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(save)
+
+        NSLayoutConstraint.activate([
+            tabs.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            tabs.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            tabs.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+            tabs.bottomAnchor.constraint(equalTo: save.topAnchor, constant: -12),
+            save.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            save.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16)
+        ])
+    }
+
+    private func tab(title: String, rows: [NSView]) -> NSTabViewItem {
+        let item = NSTabViewItem()
+        item.label = title
+        let stack = NSStackView(views: rows)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10
+        stack.edgeInsets = NSEdgeInsets(top: 18, left: 18, bottom: 18, right: 18)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let document = NSView()
+        document.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: document.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: document.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: document.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: document.bottomAnchor),
+            stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 580)
+        ])
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.documentView = document
+        item.view = scroll
+        return item
+    }
+
+    private func row(_ title: String, _ control: NSView) -> NSView {
+        let label = NSTextField(labelWithString: title)
+        label.alignment = .right
+        label.widthAnchor.constraint(equalToConstant: 170).isActive = true
+        control.widthAnchor.constraint(greaterThanOrEqualToConstant: 320).isActive = true
+        let row = NSStackView(views: [label, control])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 12
+        return row
+    }
+
+    private func single(_ control: NSView) -> NSView {
+        let spacer = NSView()
+        spacer.widthAnchor.constraint(equalToConstant: 170).isActive = true
+        let row = NSStackView(views: [spacer, control])
+        row.orientation = .horizontal
+        row.spacing = 12
+        return row
+    }
+
+    private func loadValues() {
+        workMinutes.integerValue = settings.workMinutes
+        restSeconds.integerValue = settings.restSeconds
+        set(reminders, settings.remindersEnabled)
+        set(sound, settings.soundEnabled)
+        soundPath.stringValue = settings.soundPath
+        set(statistics, settings.statisticsEnabled)
+        set(leaveDetection, settings.leaveDetectionEnabled)
+        idleThreshold.integerValue = settings.idleThresholdSeconds
+        set(launchAtLogin, settings.launchAtLogin)
+        set(fullscreenSkip, settings.skipWhenFullscreen)
+        set(processSkip, settings.processSkipEnabled)
+        processList.stringValue = settings.processAllowlist.joined(separator: ", ")
+        set(disableSkip, settings.disableSkip)
+        set(askBeforeRest, settings.askBeforeRest)
+        set(autoStart, settings.autoStartRest)
+        promptTimeout.integerValue = settings.promptTimeoutSeconds
+        set(clickThrough, settings.clickThroughOverlay)
+        set(preAlert, settings.preAlertEnabled)
+        preAlertSeconds.integerValue = settings.preAlertSeconds
+        set(preAlertSound, settings.preAlertSound)
+        preAlertTitle.stringValue = settings.preAlertTitle
+        preAlertMessage.stringValue = settings.preAlertMessage
+        theme.addItems(withTitles: ThemeMode.allCases.map(\.displayName))
+        theme.selectItem(at: ThemeMode.allCases.firstIndex(of: settings.themeMode) ?? 0)
+        set(autoDark, settings.autoDarkMode)
+        darkStart.integerValue = settings.darkStartHour
+        darkEnd.integerValue = settings.darkEndHour
+        accent.stringValue = settings.accentHex
+        opacity.doubleValue = settings.overlayOpacity
+        overlayTitle.stringValue = settings.overlayTitle
+        overlayMessage.stringValue = settings.overlayMessage
+        textSize.doubleValue = settings.overlayTextSize
+        set(animations, settings.animationsEnabled)
+        language.addItems(withTitles: AppLanguage.allCases.map(\.displayName))
+        language.selectItem(at: AppLanguage.allCases.firstIndex(of: settings.language) ?? 0)
+        set(tomato, settings.tomatoEnabled)
+        tomatoWork.integerValue = settings.tomatoWorkMinutes
+        tomatoShort.integerValue = settings.tomatoShortRestMinutes
+        tomatoLong.integerValue = settings.tomatoLongRestMinutes
+        set(tomatoInteractive, settings.tomatoInteractive)
+        set(tomatoStartSound, settings.tomatoStartSound)
+        set(tomatoEndSound, settings.tomatoEndSound)
+    }
+
+    private func collectValues() -> AppSettings {
+        var value = settings
+        value.workMinutes = workMinutes.integerValue
+        value.restSeconds = restSeconds.integerValue
+        value.remindersEnabled = bool(reminders)
+        value.soundEnabled = bool(sound)
+        value.soundPath = soundPath.stringValue
+        value.statisticsEnabled = bool(statistics)
+        value.leaveDetectionEnabled = bool(leaveDetection)
+        value.idleThresholdSeconds = idleThreshold.integerValue
+        value.launchAtLogin = bool(launchAtLogin)
+        value.skipWhenFullscreen = bool(fullscreenSkip)
+        value.processSkipEnabled = bool(processSkip)
+        value.processAllowlist = processList.stringValue.components(separatedBy: ",")
+        value.disableSkip = bool(disableSkip)
+        value.askBeforeRest = bool(askBeforeRest)
+        value.autoStartRest = bool(autoStart)
+        value.promptTimeoutSeconds = promptTimeout.integerValue
+        value.clickThroughOverlay = bool(clickThrough)
+        value.preAlertEnabled = bool(preAlert)
+        value.preAlertSeconds = preAlertSeconds.integerValue
+        value.preAlertSound = bool(preAlertSound)
+        value.preAlertTitle = preAlertTitle.stringValue
+        value.preAlertMessage = preAlertMessage.stringValue
+        value.themeMode = ThemeMode.allCases[theme.indexOfSelectedItem.clamped(to: 0...(ThemeMode.allCases.count - 1))]
+        value.autoDarkMode = bool(autoDark)
+        value.darkStartHour = darkStart.integerValue
+        value.darkEndHour = darkEnd.integerValue
+        value.accentHex = accent.stringValue
+        value.overlayOpacity = opacity.doubleValue
+        value.overlayTitle = overlayTitle.stringValue
+        value.overlayMessage = overlayMessage.stringValue
+        value.overlayTextSize = textSize.doubleValue
+        value.animationsEnabled = bool(animations)
+        value.language = AppLanguage.allCases[language.indexOfSelectedItem.clamped(to: 0...(AppLanguage.allCases.count - 1))]
+        value.tomatoEnabled = bool(tomato)
+        value.tomatoWorkMinutes = tomatoWork.integerValue
+        value.tomatoShortRestMinutes = tomatoShort.integerValue
+        value.tomatoLongRestMinutes = tomatoLong.integerValue
+        value.tomatoInteractive = bool(tomatoInteractive)
+        value.tomatoStartSound = bool(tomatoStartSound)
+        value.tomatoEndSound = bool(tomatoEndSound)
+        value.sanitize()
+        return value
+    }
+
+    private func set(_ button: NSButton, _ value: Bool) {
+        button.state = value ? .on : .off
+    }
+
+    private func bool(_ button: NSButton) -> Bool { button.state == .on }
+}
+
+final class StatisticsWindowController: NSWindowController {
+    init(store: StatisticsStore) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 720, height: 420),
+            styleMask: [.titled, .closable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Project Eye 数据统计"
+        super.init(window: window)
+
+        let header = NSTextField(
+            labelWithString: "日期          用眼       休息       跳过   完成   番茄   视力测试"
+        )
+        header.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
+        let bodyText = store.lastSevenDays.map { item -> String in
+            let eye = item.eyeTestScores.isEmpty
+                ? "—"
+                : String(format: "%.0f", item.eyeTestScores.reduce(0, +) / Double(item.eyeTestScores.count))
+            return String(
+                format: "%@   %6.1f分   %6.1f分   %4d   %4d   %4d   %@",
+                item.date,
+                Double(item.workingSeconds) / 60,
+                Double(item.restingSeconds) / 60,
+                item.skipCount,
+                item.completedBreaks,
+                item.tomatoCount,
+                eye
+            )
+        }.joined(separator: "\n")
+        let body = NSTextField(wrappingLabelWithString: bodyText.isEmpty ? "暂无统计数据" : bodyText)
+        body.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+
+        let export = ActionButton(title: "导出 CSV…") {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "ProjectEye-statistics.csv"
+            if panel.runModal() == .OK, let url = panel.url {
+                do { try store.exportCSV(to: url) }
+                catch { NSAlert(error: error).runModal() }
+            }
+        }
+        let stack = NSStackView(views: [header, body, export])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 16
+        stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+        window.contentView = stack
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}
+
+final class EyeTestWindowController: NSWindowController {
+    var onFinish: ((Double) -> Void)?
+    private let symbol = NSTextField(labelWithString: "E")
+    private let progress = NSTextField(labelWithString: "")
+    private var round = 0
+    private var correct = 0
+    private var direction = 0
+    private let symbols = ["E", "Ǝ", "M", "W"]
+
+    init() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 460),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "简易视力测试"
+        super.init(window: window)
+        symbol.font = .systemFont(ofSize: 150, weight: .bold)
+        symbol.alignment = .center
+        progress.alignment = .center
+
+        let buttons = NSStackView(views: [
+            ActionButton(title: "左") { [weak self] in self?.answer(1) },
+            ActionButton(title: "上") { [weak self] in self?.answer(0) },
+            ActionButton(title: "下") { [weak self] in self?.answer(2) },
+            ActionButton(title: "右") { [weak self] in self?.answer(3) }
+        ])
+        buttons.orientation = .horizontal
+        buttons.spacing = 12
+        let hint = NSTextField(
+            wrappingLabelWithString: "站在舒适距离，选择符号开口方向。本测试仅供趋势记录，不能替代专业验光。"
+        )
+        hint.alignment = .center
+        let stack = NSStackView(views: [symbol, progress, buttons, hint])
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 20
+        stack.edgeInsets = NSEdgeInsets(top: 30, left: 30, bottom: 30, right: 30)
+        window.contentView = stack
+        nextRound()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func answer(_ selected: Int) {
+        if selected == direction { correct += 1 }
+        round += 1
+        if round >= 8 {
+            let score = Double(correct) / 8 * 100
+            onFinish?(score)
+            let alert = NSAlert()
+            alert.messageText = "测试完成"
+            alert.informativeText = "方向识别得分：\(Int(score))%。该结果不能作为医学诊断。"
+            alert.runModal()
+            close()
+        } else {
+            nextRound()
+        }
+    }
+
+    private func nextRound() {
+        direction = Int.random(in: 0..<4)
+        symbol.stringValue = symbols[direction]
+        symbol.font = .systemFont(ofSize: CGFloat(max(42, 150 - round * 13)), weight: .bold)
+        progress.stringValue = "第 \(round + 1) / 8 题"
+    }
+}

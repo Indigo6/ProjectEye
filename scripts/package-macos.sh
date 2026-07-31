@@ -9,14 +9,18 @@ rm -rf "$dist_dir"
 mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
 
 xcrun --sdk macosx swiftc \
-  "$repo_root/macos/ProjectEyeMac/main.swift" \
+  "$repo_root"/macos/ProjectEyeMac/*.swift \
   -parse-as-library \
   -O \
   -target arm64-apple-macos12.0 \
   -framework AppKit \
+  -framework CoreGraphics \
+  -framework ServiceManagement \
+  -framework UserNotifications \
   -o "$app_dir/Contents/MacOS/ProjectEye"
 
 cp "$repo_root/macos/Info.plist" "$app_dir/Contents/Info.plist"
+"$app_dir/Contents/MacOS/ProjectEye" --self-test
 codesign --force --deep --sign - "$app_dir"
 
 hdiutil create \

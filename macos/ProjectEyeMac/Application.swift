@@ -1,0 +1,566 @@
+import AppKit
+import Foundation
+
+private enum TimerPhase {
+    case standardWork
+    case waitingForRest
+    case resting
+    case tomatoWork
+    case tomatoRest
+}
+
+@main
+final class ProjectEyeApp: NSObject, NSApplicationDelegate {
+    private let settingsStore = SettingsStore()
+    private let statisticsStore = StatisticsStore()
+    private let soundService = AppSoundService()
+    private let notificationService = NotificationService()
+    private let shortcutMonitor = ShortcutMonitor()
+
+    private var statusItem: NSStatusItem!
+    private var statusLabel: NSMenuItem!
+    private var pauseItem: NSMenuItem!
+    private var tomatoItem: NSMenuItem!
+    private var tickTimer: Timer?
+    private var breakWindows: [BreakWindowController] = []
+    private var preferencesWindow: PreferencesWindowController?
+    private var statisticsWindow: StatisticsWindowController?
+    private var eyeTestWindow: EyeTestWindowController?
+    private var previewWindow: BreakWindowController?
+
+    private var phase = TimerPhase.standardWork
+    private var remaining = 0
+    private var isPaused = false
+    private var wasAway = false
+    private var pauseUntil: Date?
+    private var preAlertSent = false
+    private var tomatoWorkCount = 0
+
+    private var settings: AppSettings { settingsStore.settings }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if CommandLine.arguments.contains("--self-test") {
+            runSelfTest()
+            NSApp.terminate(nil)
+            return
+        }
+
+        NSApp.setActivationPolicy(.accessory)
+        notificationService.requestAuthorization()
+        configureStatusItem()
+        configureShortcuts()
+        applyAppearance()
+        resetCurrentMode(countRestart: false)
+        tickTimer = Timer.scheduledTimer(
+            timeInterval: 1,
+            target: self,
+            selector: #selector(tick),
+            userInfo: nil,
+            repeats: true
+        )
+        RunLoop.main.add(tickTimer!, forMode: .common)
+        updateStatus()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        tickTimer?.invalidate()
+        shortcutMonitor.stop()
+    }
+
+    private func configureStatusItem() {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.title = "😎"
+        statusItem.button?.toolTip = "Project Eye"
+
+        let menu = NSMenu()
+        statusLabel = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        statusLabel.isEnabled = false
+        menu.addItem(statusLabel)
+        menu.addItem(.separator())
+
+        pauseItem = menuItem("暂停/继续", #selector(togglePause), key: "p")
+        menu.addItem(pauseItem)
+        menu.addItem(menuItem("暂停 1 小时", #selector(pauseOneHour)))
+        menu.addItem(menuItem("暂停 2 小时", #selector(pauseTwoHours)))
+        menu.addItem(menuItem("立即休息", #selector(showBreakPrompt), key: "r"))
+
+        tomatoItem = menuItem("切换番茄时钟", #selector(toggleTomatoMode), key: "t")
+        menu.addItem(tomatoItem)
+        menu.addItem(.separator())
+        menu.addItem(menuItem("数据统计…", #selector(showStatistics)))
+        menu.addItem(menuItem("简易视力测试…", #selector(showEyeTest)))
+        menu.addItem(menuItem("偏好设置…", #selector(showPreferences), key: ","))
+        menu.addItem(menuItem("检查更新…", #selector(checkForUpdates)))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(
+            title: "退出 Project Eye",
+            action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q"
+        ))
+        statusItem.menu = menu
+    }
+
+    private func menuItem(
+        _ title: String,
+        _ action: Selector,
+        key: String = ""
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    private func configureShortcuts() {
+        shortcutMonitor.onPause = { [weak self] in self?.togglePause() }
+        shortcutMonitor.onRest = { [weak self] in self?.showBreakPrompt() }
+        shortcutMonitor.onTomato = { [weak self] in self?.toggleTomatoMode() }
+        shortcutMonitor.start()
+    }
+
+    @objc private func tick() {
+        handleScheduledResume()
+        handleAwayState()
+        guard !isPaused, !wasAway, settings.remindersEnabled else {
+            updateStatus()
+            return
+        }
+
+        switch phase {
+        case .standardWork:
+            if settings.statisticsEnabled { statisticsStore.addWorking(seconds: 1) }
+            sendPreAlertIfNeeded()
+            remaining -= 1
+            if remaining <= 0 { handleStandardWorkFinished() }
+        case .waitingForRest:
+            remaining -= 1
+            if remaining <= 0, settings.autoStartRest { beginRest() }
+        case .resting:
+            if settings.statisticsEnabled { statisticsStore.addResting(seconds: 1) }
+            remaining -= 1
+            updateBreakWindows()
+            if remaining <= 0 { finishStandardRest() }
+        case .tomatoWork:
+            if settings.statisticsEnabled { statisticsStore.addWorking(seconds: 1) }
+            remaining -= 1
+            if remaining <= 0 { finishTomatoWork() }
+        case .tomatoRest:
+            if settings.statisticsEnabled { statisticsStore.addResting(seconds: 1) }
+            remaining -= 1
+            if remaining <= 0 { finishTomatoRest() }
+        }
+        updateStatus()
+    }
+
+    private func handleScheduledResume() {
+        if let pauseUntil, Date() >= pauseUntil {
+            self.pauseUntil = nil
+            isPaused = false
+        }
+    }
+
+    private func handleAwayState() {
+        guard settings.leaveDetectionEnabled else {
+            wasAway = false
+            return
+        }
+        let away = SystemActivity.idleSeconds >= Double(settings.idleThresholdSeconds)
+        if away != wasAway {
+            wasAway = away
+            if away {
+                closeBreakWindows()
+            } else {
+                resetCurrentMode(countRestart: false)
+            }
+        }
+    }
+
+    private func sendPreAlertIfNeeded() {
+        guard
+            settings.preAlertEnabled,
+            !preAlertSent,
+            remaining <= settings.preAlertSeconds
+        else { return }
+        preAlertSent = true
+        notificationService.notify(
+            title: settings.preAlertTitle,
+            body: settings.preAlertMessage.replacingOccurrences(
+                of: "{t}",
+                with: "\(remaining)"
+            ),
+            sound: settings.preAlertSound
+        )
+    }
+
+    private func handleStandardWorkFinished() {
+        if settings.skipWhenFullscreen, SystemActivity.isFrontmostApplicationFullscreen() {
+            recordAutomaticSkip(reason: "全屏应用")
+            return
+        }
+        if
+            settings.processSkipEnabled,
+            SystemActivity.isAllowlistedProcessRunning(settings.processAllowlist)
+        {
+            recordAutomaticSkip(reason: "白名单进程")
+            return
+        }
+        showBreakPrompt()
+    }
+
+    private func recordAutomaticSkip(reason: String) {
+        if settings.statisticsEnabled { statisticsStore.addSkip() }
+        notificationService.notify(
+            title: "Project Eye 已跳过本次提醒",
+            body: "检测到\(reason)，计时已重新开始。",
+            sound: false
+        )
+        resetStandardWork()
+    }
+
+    @objc private func showBreakPrompt() {
+        guard breakWindows.isEmpty else { return }
+        phase = settings.askBeforeRest ? .waitingForRest : .resting
+        remaining = settings.askBeforeRest
+            ? settings.promptTimeoutSeconds
+            : settings.restSeconds
+        breakWindows = NSScreen.screens.map { screen in
+            BreakWindowController(
+                screen: screen,
+                settings: settings,
+                beginRest: { [weak self] in self?.beginRest() },
+                skipRest: { [weak self] in self?.skipRest() }
+            )
+        }
+        updateBreakWindows()
+        breakWindows.forEach { $0.present(animated: settings.animationsEnabled) }
+        breakWindows.first?.window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func beginRest() {
+        phase = .resting
+        remaining = settings.restSeconds
+        updateBreakWindows()
+    }
+
+    private func skipRest() {
+        if settings.statisticsEnabled { statisticsStore.addSkip() }
+        closeBreakWindows()
+        resetStandardWork()
+        updateStatus()
+    }
+
+    private func finishStandardRest() {
+        closeBreakWindows()
+        if settings.statisticsEnabled { statisticsStore.addCompletedBreak() }
+        if settings.soundEnabled { soundService.play(path: settings.soundPath) }
+        notificationService.notify(
+            title: "休息完成",
+            body: "做得很好，可以继续工作了。",
+            sound: false
+        )
+        resetStandardWork()
+    }
+
+    private func resetStandardWork() {
+        phase = .standardWork
+        remaining = settings.workMinutes * 60
+        preAlertSent = false
+    }
+
+    private func finishTomatoWork() {
+        tomatoWorkCount += 1
+        let longRest = tomatoWorkCount % 4 == 0
+        if longRest, settings.statisticsEnabled { statisticsStore.addTomato() }
+        phase = .tomatoRest
+        remaining = (longRest ? settings.tomatoLongRestMinutes : settings.tomatoShortRestMinutes) * 60
+        if settings.tomatoEndSound { soundService.play(path: settings.soundPath) }
+        notificationService.notify(
+            title: longRest ? "完成一组番茄" : "本轮工作完成",
+            body: longRest
+                ? "现在进行 \(settings.tomatoLongRestMinutes) 分钟长休息。"
+                : "现在进行 \(settings.tomatoShortRestMinutes) 分钟短休息。"
+        )
+        if settings.tomatoInteractive {
+            showTomatoDialog(
+                title: "番茄工作完成",
+                message: longRest ? "获得一个番茄，开始长休息。" : "开始短休息。"
+            )
+        }
+    }
+
+    private func finishTomatoRest() {
+        phase = .tomatoWork
+        remaining = settings.tomatoWorkMinutes * 60
+        if settings.tomatoStartSound { soundService.play(path: settings.soundPath) }
+        notificationService.notify(
+            title: "番茄休息结束",
+            body: "开始第 \(tomatoWorkCount % 4 + 1) / 4 轮工作。"
+        )
+    }
+
+    private func showTomatoDialog(title: String, message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "知道了")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+    }
+
+    private func resetCurrentMode(countRestart: Bool) {
+        closeBreakWindows()
+        isPaused = false
+        pauseUntil = nil
+        if settings.tomatoEnabled {
+            phase = .tomatoWork
+            remaining = settings.tomatoWorkMinutes * 60
+            tomatoWorkCount = 0
+            if countRestart, settings.statisticsEnabled {
+                statisticsStore.addTomatoRestart()
+            }
+        } else {
+            resetStandardWork()
+        }
+        updateStatus()
+    }
+
+    @objc private func togglePause() {
+        isPaused.toggle()
+        pauseUntil = nil
+        updateStatus()
+    }
+
+    @objc private func pauseOneHour() { pause(for: 3600) }
+    @objc private func pauseTwoHours() { pause(for: 7200) }
+
+    private func pause(for seconds: TimeInterval) {
+        isPaused = true
+        pauseUntil = Date().addingTimeInterval(seconds)
+        closeBreakWindows()
+        updateStatus()
+    }
+
+    @objc private func toggleTomatoMode() {
+        var value = settings
+        value.tomatoEnabled.toggle()
+        do {
+            try settingsStore.save(value)
+            resetCurrentMode(countRestart: value.tomatoEnabled)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    private func closeBreakWindows() {
+        breakWindows.forEach { $0.close() }
+        breakWindows.removeAll()
+    }
+
+    private func updateBreakWindows() {
+        let text = format(seconds: remaining)
+        breakWindows.forEach { $0.countdownLabel.stringValue = text }
+    }
+
+    private func updateStatus() {
+        guard statusLabel != nil else { return }
+        let icon: String
+        if wasAway {
+            statusLabel.title = "检测到离开，计时已暂停"
+            icon = "😴"
+        } else if isPaused {
+            if let pauseUntil {
+                statusLabel.title = "暂停至 \(DateFormatter.localizedString(from: pauseUntil, dateStyle: .none, timeStyle: .short))"
+            } else {
+                statusLabel.title = "计时已暂停"
+            }
+            icon = "😴"
+        } else if !settings.remindersEnabled {
+            statusLabel.title = "护眼提醒已关闭"
+            icon = "😵‍💫"
+        } else {
+            switch phase {
+            case .standardWork:
+                statusLabel.title = "距离休息：\(format(seconds: remaining))"
+                icon = "😎"
+            case .waitingForRest:
+                statusLabel.title = "等待开始休息：\(format(seconds: remaining))"
+                icon = "👀"
+            case .resting:
+                statusLabel.title = "休息中：\(format(seconds: remaining))"
+                icon = "🌿"
+            case .tomatoWork:
+                statusLabel.title = "番茄工作 \(tomatoWorkCount % 4 + 1)/4：\(format(seconds: remaining))"
+                icon = "🍅"
+            case .tomatoRest:
+                statusLabel.title = "番茄休息：\(format(seconds: remaining))"
+                icon = "🌱"
+            }
+        }
+        statusItem.button?.title = icon
+        pauseItem.title = isPaused ? "继续计时" : "暂停计时"
+        tomatoItem.state = settings.tomatoEnabled ? .on : .off
+    }
+
+    private func format(seconds: Int) -> String {
+        let safe = max(0, seconds)
+        if safe >= 3600 {
+            return String(format: "%02d:%02d:%02d", safe / 3600, (safe % 3600) / 60, safe % 60)
+        }
+        return String(format: "%02d:%02d", safe / 60, safe % 60)
+    }
+
+    @objc private func showPreferences() {
+        let controller = PreferencesWindowController(settings: settings)
+        controller.onSave = { [weak self] value in self?.saveSettings(value) }
+        controller.onPreview = { [weak self] value in self?.preview(settings: value) }
+        preferencesWindow = controller
+        controller.showWindow(nil)
+        controller.window?.center()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func saveSettings(_ value: AppSettings) {
+        do {
+            let loginChanged = value.launchAtLogin != settings.launchAtLogin
+            try settingsStore.save(value)
+            if loginChanged {
+                do { try LoginItemService.setEnabled(value.launchAtLogin) }
+                catch {
+                    let alert = NSAlert(error: error)
+                    alert.informativeText = "登录启动设置失败，可在“系统设置 → 通用 → 登录项”中检查权限。"
+                    alert.runModal()
+                }
+            }
+            applyAppearance()
+            resetCurrentMode(countRestart: value.tomatoEnabled)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    private func preview(settings: AppSettings) {
+        previewWindow?.close()
+        guard let screen = NSScreen.main else { return }
+        let controller = BreakWindowController(
+            screen: screen,
+            settings: settings,
+            beginRest: { [weak self] in self?.closePreview() },
+            skipRest: { [weak self] in self?.closePreview() }
+        )
+        controller.countdownLabel.stringValue = "\(settings.restSeconds)"
+        previewWindow = controller
+        controller.present(animated: settings.animationsEnabled)
+        controller.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func closePreview() {
+        previewWindow?.close()
+        previewWindow = nil
+    }
+
+    private func applyAppearance() {
+        let mode: ThemeMode
+        if settings.autoDarkMode {
+            let hour = Calendar.current.component(.hour, from: Date())
+            let start = settings.darkStartHour
+            let end = settings.darkEndHour
+            let isDark = start > end ? (hour >= start || hour < end) : (hour >= start && hour < end)
+            mode = isDark ? .dark : .light
+        } else {
+            mode = settings.themeMode
+        }
+        switch mode {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    @objc private func showStatistics() {
+        let controller = StatisticsWindowController(store: statisticsStore)
+        statisticsWindow = controller
+        controller.showWindow(nil)
+        controller.window?.center()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func showEyeTest() {
+        let controller = EyeTestWindowController()
+        controller.onFinish = { [weak self] score in
+            if self?.settings.statisticsEnabled == true {
+                self?.statisticsStore.addEyeScore(score)
+            }
+        }
+        eyeTestWindow = controller
+        controller.showWindow(nil)
+        controller.window?.center()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func checkForUpdates() {
+        UpdateService.check { result in
+            let alert = NSAlert()
+            switch result {
+            case .success(.none):
+                alert.messageText = "已是最新版本"
+                alert.informativeText = "当前没有可用更新。"
+                alert.addButton(withTitle: "好")
+            case let .success(.some(release)):
+                alert.messageText = "发现新版本 \(release.tagName)"
+                alert.informativeText = "将在浏览器中打开下载页面。"
+                alert.addButton(withTitle: "打开")
+                alert.addButton(withTitle: "取消")
+                if alert.runModal() == .alertFirstButtonReturn {
+                    NSWorkspace.shared.open(release.htmlURL)
+                }
+                return
+            case let .failure(error):
+                alert.messageText = "检查更新失败"
+                alert.informativeText = error.localizedDescription
+                alert.addButton(withTitle: "好")
+            }
+            alert.runModal()
+        }
+    }
+
+    private func runSelfTest() {
+        let temporary = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProjectEye-self-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        do {
+            var value = AppSettings.defaults
+            value.workMinutes = -1
+            value.restSeconds = 99999
+            value.sanitize()
+            guard value.workMinutes == 1, value.restSeconds == 3600 else {
+                throw SelfTestError.failed("settings sanitizer")
+            }
+            let testStore = SettingsStore(baseDirectory: temporary)
+            try testStore.save(value)
+            let reloaded = SettingsStore(baseDirectory: temporary)
+            guard reloaded.settings == value else {
+                throw SelfTestError.failed("settings round trip")
+            }
+            let statistics = StatisticsStore(baseDirectory: temporary)
+            statistics.addWorking(seconds: 60)
+            statistics.addResting(seconds: 20)
+            statistics.addSkip()
+            guard
+                let today = statistics.allRecords.first,
+                today.workingSeconds == 60,
+                today.restingSeconds == 20,
+                today.skipCount == 1
+            else {
+                throw SelfTestError.failed("statistics persistence")
+            }
+            print("ProjectEye self-test passed")
+        } catch {
+            fputs("ProjectEye self-test failed: \(error)\n", stderr)
+            exit(1)
+        }
+    }
+}
+
+private enum SelfTestError: Error {
+    case failed(String)
+}
