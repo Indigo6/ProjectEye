@@ -9,7 +9,6 @@ private enum TimerPhase {
     case tomatoRest
 }
 
-@main
 final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private let settingsStore = SettingsStore()
     private let statisticsStore = StatisticsStore()
@@ -621,4 +620,15 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
 private enum SelfTestError: Error {
     case failed(String)
+}
+
+@main
+private enum ProjectEyeMain {
+    static func main() {
+        let application = NSApplication.shared
+        let delegate = ProjectEyeApp()
+        application.delegate = delegate
+        application.run()
+        _ = delegate
+    }
 }
