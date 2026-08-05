@@ -61,7 +61,7 @@
     <sys:String x:Key="Lang_Content">Content</sys:String>
     <sys:String x:Key="Lang_Breaktimeisstartingsoon">Break time is starting soon</sys:String>
     <sys:String x:Key="Lang_Areyouready">Are your ready?</sys:String>
-    <sys:String x:Key="Lang_Variablesdescription">Variables: {t}-countdown,{twt}-today's total work time,{trt}-today's total break time,{tsc}-today's skip count</sys:String>
+    <sys:String x:Key="Lang_Variablesdescription">Variables: {t}-countdown,{twt}-today's total work time,{trt}-today's total break time,{tsc}-today's skip count,{tbc}-today's completed break count,{rac}-rest reminder and action</sys:String>
 
     <sys:String x:Key="Lang_Hotkeys">Hotkeys</sys:String>
     <sys:String x:Key="Lang_Pleasepressakey">Please press a key</sys:String>
@@ -74,6 +74,18 @@
     <sys:String x:Key="Lang_Add">Add</sys:String>
     <sys:String x:Key="Lang_Processname">Process name</sys:String>
     <sys:String x:Key="Lang_Breakscannotbeskipped">Breaks can not be skipped</sys:String>
+    <sys:String x:Key="Lang_RestAction">Rest reminder and action</sys:String>
+    <sys:String x:Key="Lang_DefaultRestAction">Health matters more than work. Stand up, move around, and look into the distance to rest your eyes.</sys:String>
+    <sys:String x:Key="Lang_ShowReminderFeedback">Show rest reminder and today's progress in reminder</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThreshold">Consecutive skip confirmation</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 disables confirmation; 1 confirms every skip; 2 confirms from the second consecutive skip (up to 10)</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> consecutive skip (0 off)</sys:String>
+    <sys:String x:Key="Lang_SkipConfirmationTitle">Confirm skipping again?</sys:String>
+    <sys:String x:Key="Lang_SkipConfirmationMessage">Today you completed {0} breaks and skipped {1}. Repeated skips can make the reminder ineffective. Skip anyway?</sys:String>
+    <sys:String x:Key="Lang_ReminderFeedback">Today: {0} breaks completed, {1} skipped</sys:String>
+    <sys:String x:Key="Lang_ConfirmBeforeEndingRest">Wait for confirmation before starting the next round after a break</sys:String>
+    <sys:String x:Key="Lang_RestFinishedTitle">Break finished</sys:String>
+    <sys:String x:Key="Lang_RestFinishedAction">Break finished, start the next round</sys:String>
 
 
     <sys:String x:Key="Lang_About">About</sys:String>
@@ -209,6 +221,9 @@
     <sys:String x:Key="Lang_DataWindowSkipImagePath">Skip placeholder image</sys:String>
     <sys:String x:Key="Lang_StatisticsWindow">Statistics window</sys:String>
     <sys:String x:Key="Lang_ExportMonthData">Export month data</sys:String>
+    <sys:String x:Key="Lang_ClearStatistics">Clear statistics</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsTitle">Clear statistics?</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsConfirm">Clear all local statistics? This will delete all work, rest, skip and tomato records and cannot be undone.</sys:String>
     <sys:String x:Key="Lang_Minimum">Minimum</sys:String>
     <sys:String x:Key="Lang_Learnmore">Learn more</sys:String>
     <sys:String x:Key="Lang_HandleTimeoutAutoRest">Choose to rest while timeout</sys:String>

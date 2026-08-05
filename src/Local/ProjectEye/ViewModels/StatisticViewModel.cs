@@ -19,6 +19,9 @@ namespace ProjectEye.ViewModels
         private readonly StatisticService statistic;
         private readonly ConfigService config;
         private readonly TomatoService tomato;
+        private readonly BackgroundWorkerService backgroundWorker;
+        private bool isClearingStatistics;
+        private bool clearDataCompleted;
 
         private int yearmonth = 0;
         ///// <summary>
@@ -29,23 +32,27 @@ namespace ProjectEye.ViewModels
         public Command CloseOnboardingCommand { get; set; }
         public Command GenerateMonthlyDataImgCommand { get; set; }
         public Command exportDataCommand { get; set; }
+        public Command clearDataCommand { get; set; }
         public Command openURLCommand { get; set; }
 
 
         public StatisticViewModel(
             StatisticService statistic,
             ConfigService config,
-            TomatoService tomato)
+            TomatoService tomato,
+            BackgroundWorkerService backgroundWorker)
         {
             this.statistic = statistic;
             this.config = config;
             this.tomato = tomato;
+            this.backgroundWorker = backgroundWorker;
 
             yearmonth = DateTime.Now.Year + DateTime.Now.Month;
 
             CloseOnboardingCommand = new Command(new Action<object>(OnCloseOnboardingCommand));
             GenerateMonthlyDataImgCommand = new Command(new Action<object>(OnGenerateMonthlyDataImgCommand));
             exportDataCommand = new Command(new Action<object>(OnExportDataCommand));
+            clearDataCommand = new Command(new Action<object>(OnClearDataCommand));
             openURLCommand = new Command(new Action<object>(OnOpenURLCommand));
 
             Data = new StatisticModel();
@@ -467,6 +474,51 @@ namespace ProjectEye.ViewModels
                 LogHelper.Error(e.Message);
                 MessageBox.Show("导出数据失败，了解详情请查看错误日志");
             }
+        }
+
+        private void OnClearDataCommand(object obj)
+        {
+            var title = Application.Current.TryFindResource("Lang_ClearStatisticsTitle") as string
+                ?? "清除统计数据？";
+            var message = Application.Current.TryFindResource("Lang_ClearStatisticsConfirm") as string
+                ?? "确定要清除所有本地统计数据吗？此操作无法撤销。";
+            var result = MessageBox.Show(
+                message,
+                title,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (result != MessageBoxResult.Yes)
+            {
+                return;
+            }
+            if (isClearingStatistics)
+            {
+                return;
+            }
+            isClearingStatistics = true;
+            clearDataCompleted = false;
+            backgroundWorker.OnCompleted += BackgroundWorker_OnClearDataCompleted;
+            backgroundWorker.AddAction(() =>
+            {
+                statistic.ClearStatisticsCore();
+                tomato.ClearDataCore();
+                clearDataCompleted = true;
+            });
+            backgroundWorker.Run();
+        }
+
+        private void BackgroundWorker_OnClearDataCompleted()
+        {
+            if (!isClearingStatistics || !clearDataCompleted)
+            {
+                return;
+            }
+            isClearingStatistics = false;
+            clearDataCompleted = false;
+            backgroundWorker.OnCompleted -= BackgroundWorker_OnClearDataCompleted;
+            HandleMonthData();
+            HandleWeekData();
+            Analysis();
         }
 
         /// <summary>

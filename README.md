@@ -1,6 +1,6 @@
 # Project Eye
 
-一个基于 `20-20-20` 规则的用眼休息提醒软件（Windows），帮助你保持健康的工作状态，追踪每天的用眼情况。
+一个基于 `20-20-20` 规则的用眼休息提醒软件（Windows / macOS），帮助你保持健康的工作状态，追踪每天的用眼情况。
 
 你可以设定好提醒间隔时间（默认20分钟）和休息时间（默认20秒），当程序启动后开始计时，每到达一次提醒间隔时间，就会弹出一个覆盖全屏幕的窗口提示该休息了。默认情况下你可以选择 `跳过` 或 `开始休息` ，选择 `跳过` 窗口将关闭并重新开始计时，选择 `开始休息` 程序会以从设定的休息时间（秒）开始倒计时，此时你应该将视线离开屏幕眺望远方至少6米远处放松双眼，当倒计时结束程序会播放提示音通知你。
 
@@ -30,13 +30,29 @@
 
 你可以在这里 [Releases](https://github.com/Planshit/ProjectEye/releases) 下载所有发布版本编译好的EXE文件压缩包，一般是ProjectEye.zip，解压后直接双击ProjectEye.exe即可运行，无需安装。
 
+本仓库的 GitHub Actions 同时生成：
+
+- `ProjectEye-windows-x64.zip`：Windows x86_64 便携包；
+- `ProjectEye-macos-arm64.dmg`：适用于 Apple Silicon（M 系列芯片）的 macOS 磁盘映像。
+
+macOS 版本是原生菜单栏应用，支持：
+
+- 工作/休息倒计时、多显示器全屏提醒、预提醒与超时行为；
+- 全屏应用和进程白名单免打扰、离开检测、定时暂停；
+- 每日用眼/休息/跳过/番茄统计、CSV 导出和简易视力测试；
+- 四轮番茄时钟、交互通知、声音及全局快捷键；
+- 主题、自动深色模式、提醒文案/颜色/透明度/字号设计和实时预览；
+- 登录启动、通知、设置持久化及 GitHub Release 更新检查。
+
+当前产物使用临时签名，首次运行时需在 Finder 中右键应用并选择“打开”；正式分发需要配置 Apple Developer ID 签名和公证。全局快捷键若被系统拦截，需要在“系统设置 → 隐私与安全性 → 输入监控”中授权。
+
 成功启动后你将在右下角的状态栏中看到 😎 图标，右键显示菜单，双击启动或关闭番茄时钟模式。
 
 ## 运行环境
 
-OS: Windows7/10
+OS: Windows 7/10/11；macOS 12+（Apple Silicon）
 
-Runtime: [.NET Framework 4.5+](https://dotnet.microsoft.com/download/dotnet-framework) 
+Windows Runtime: [.NET Framework 4.5+](https://dotnet.microsoft.com/download/dotnet-framework)
 
 ## 其他
 

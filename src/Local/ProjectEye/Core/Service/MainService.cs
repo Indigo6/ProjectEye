@@ -563,7 +563,7 @@ namespace ProjectEye.Core.Service
         /// 指示用户是否离开了电脑
         /// </summary>
         /// <returns></returns>
-        private bool IsUserLeave()
+        public bool IsUserLeave()
         {
 
             if (!IsCursorPosChanged() && !AudioHelper.IsWindowsPlayingSound())

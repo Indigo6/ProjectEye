@@ -62,7 +62,7 @@
     <sys:String x:Key="Lang_Content">内容</sys:String>
     <sys:String x:Key="Lang_Breaktimeisstartingsoon">即将休息</sys:String>
     <sys:String x:Key="Lang_Areyouready">准备好了吗？</sys:String>
-    <sys:String x:Key="Lang_Variablesdescription">变量：{t}休息剩余秒数，{twt}今日用眼总时长，{trt}今日休息总时长，{tsc}今日跳过次数</sys:String>
+    <sys:String x:Key="Lang_Variablesdescription">变量：{t}休息剩余秒数，{twt}今日用眼总时长，{trt}今日休息总时长，{tsc}今日跳过次数，{tbc}今日完成休息次数，{rac}休息提醒和动作</sys:String>
 
 
     <sys:String x:Key="Lang_Hotkeys">快捷键</sys:String>
@@ -76,6 +76,18 @@
     <sys:String x:Key="Lang_Add">添加</sys:String>
     <sys:String x:Key="Lang_Processname">进程名称</sys:String>
     <sys:String x:Key="Lang_Breakscannotbeskipped">禁止跳过休息</sys:String>
+    <sys:String x:Key="Lang_RestAction">休息提醒和动作</sys:String>
+    <sys:String x:Key="Lang_DefaultRestAction">身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！</sys:String>
+    <sys:String x:Key="Lang_ShowReminderFeedback">提醒中显示休息提醒和今日进度</sys:String>
+    <sys:String x:Key="Lang_ConfirmBeforeEndingRest">休息结束后先确认再开始下一轮</sys:String>
+    <sys:String x:Key="Lang_RestFinishedTitle">休息完成</sys:String>
+    <sys:String x:Key="Lang_RestFinishedAction">休息完成，开始下一轮</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThreshold">连续跳过确认阈值</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 为关闭；1 为每次都确认；2 为连续第 2 次起确认，最高 10</sys:String>
+    <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> 次起确认（0 关闭）</sys:String>
+    <sys:String x:Key="Lang_SkipConfirmationTitle">确定要连续跳过吗？</sys:String>
+    <sys:String x:Key="Lang_SkipConfirmationMessage">今日已完成休息 {0} 次，已跳过 {1} 次。连续跳过可能让护眼提醒失效，仍要跳过吗？</sys:String>
+    <sys:String x:Key="Lang_ReminderFeedback">今日已完成 {0} 次休息，已跳过 {1} 次</sys:String>
 
 
     <sys:String x:Key="Lang_About">关于</sys:String>
@@ -215,6 +227,9 @@
     <sys:String x:Key="Lang_DataWindowSkipImagePath">跳过次数占位图片</sys:String>
     <sys:String x:Key="Lang_StatisticsWindow">数据统计窗口</sys:String>
     <sys:String x:Key="Lang_ExportMonthData">导出本月数据</sys:String>
+    <sys:String x:Key="Lang_ClearStatistics">清除统计</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsTitle">清除统计数据？</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsConfirm">确定要清除所有本地统计数据吗？将删除全部用眼、休息、跳过和番茄记录，且无法撤销。</sys:String>
     <sys:String x:Key="Lang_Minimum">最低</sys:String>
     <sys:String x:Key="Lang_Learnmore">了解更多</sys:String>
     <sys:String x:Key="Lang_HandleTimeoutAutoRest">超时未选择时进入休息状态</sys:String>

@@ -173,14 +173,15 @@ namespace ProjectEye.Core.Service
 
             var tipText = new ElementModel();
             tipText.Type = Project1.UI.Controls.Enums.DesignItemType.Text;
-            tipText.Text = "您已持续用眼{t}分钟，休息一会吧！请将注意力集中在至少6米远的地方20秒！";
+            tipText.Text = "{rac}";
             tipText.Opacity = 1;
             tipText.TextColor = Project1UIColor.Get("#45435b");
-            tipText.Width = 400;
-            tipText.Height = 50;
+            tipText.Width = 760;
+            tipText.Height = 90;
             tipText.X = screenSize.Width / 2 - tipText.Width / 2;
             tipText.Y = tipimage.Y + tipimage.Height + tipText.Height + 10;
             tipText.FontSize = 20;
+            tipText.TextAlignment = 1;
 
             var restBtn = new ElementModel();
             restBtn.Type = Project1.UI.Controls.Enums.DesignItemType.Button;

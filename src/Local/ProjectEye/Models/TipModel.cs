@@ -77,6 +77,48 @@ namespace ProjectEye.Models
             }
         }
 
+        private Visibility RestFinishedVisibility_ = Visibility.Hidden;
+        /// <summary>
+        /// 休息完成确认面板可视状态
+        /// </summary>
+        public Visibility RestFinishedVisibility
+        {
+            get { return RestFinishedVisibility_; }
+            set
+            {
+                RestFinishedVisibility_ = value;
+                OnPropertyChanged("RestFinishedVisibility");
+            }
+        }
+
+        private string RestFinishedTitle_;
+        /// <summary>
+        /// 休息完成标题
+        /// </summary>
+        public string RestFinishedTitle
+        {
+            get { return RestFinishedTitle_; }
+            set
+            {
+                RestFinishedTitle_ = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string RestFinishedAction_;
+        /// <summary>
+        /// 休息完成确认按钮文字
+        /// </summary>
+        public string RestFinishedAction
+        {
+            get { return RestFinishedAction_; }
+            set
+            {
+                RestFinishedAction_ = value;
+                OnPropertyChanged();
+            }
+        }
+
         private string T_;
         /// <summary>
         /// 提醒间隔（分钟）
@@ -234,6 +276,54 @@ namespace ProjectEye.Models
             set
             {
                 TSC_ = value;
+                OnPropertyChanged();
+            }
+        }
+        private string TBC_;
+        /// <summary>
+        /// 今日已完成休息次数
+        /// </summary>
+        public string TBC
+        {
+            get
+            {
+                return TBC_;
+            }
+            set
+            {
+                TBC_ = value;
+                OnPropertyChanged();
+            }
+        }
+        private string RAC_;
+        /// <summary>
+        /// 休息提醒和具体休息动作
+        /// </summary>
+        public string RAC
+        {
+            get
+            {
+                return RAC_;
+            }
+            set
+            {
+                RAC_ = value;
+                OnPropertyChanged();
+            }
+        }
+        private string Feedback_;
+        /// <summary>
+        /// 提醒界面底部即时反馈文本
+        /// </summary>
+        public string Feedback
+        {
+            get
+            {
+                return Feedback_;
+            }
+            set
+            {
+                Feedback_ = value;
                 OnPropertyChanged();
             }
         }

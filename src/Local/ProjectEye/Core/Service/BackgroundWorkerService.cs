@@ -24,6 +24,7 @@ namespace ProjectEye.Core.Service
 
         private BackgroundWorker backgroundWorker;
         private List<Action> actions;
+        private readonly object actionsLocker = new object();
 
         public BackgroundWorkerService()
         {
@@ -39,30 +40,52 @@ namespace ProjectEye.Core.Service
 
         private void BackgroundWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
-            OnCompleted?.Invoke();
+            try
+            {
+                OnCompleted?.Invoke();
+            }
+            finally
+            {
+                if (e.Error == null)
+                {
+                    Run();
+                }
+            }
         }
 
         private void BackgroundWorker_DoWork(object sender, DoWorkEventArgs e)
         {
-            for (int i = 0; i < actions.Count; i++)
+            Action[] currentActions;
+            lock (actionsLocker)
             {
-                actions[i].Invoke();
-                actions.Remove(actions[i]);
+                currentActions = actions.ToArray();
+                actions.Clear();
+            }
+            foreach (var action in currentActions)
+            {
+                action.Invoke();
             }
         }
 
         public void AddAction(Action action)
         {
-            actions.Add(action);
+            lock (actionsLocker)
+            {
+                actions.Add(action);
+            }
         }
 
         public void Run()
         {
-            if (!backgroundWorker.IsBusy)
+            lock (actionsLocker)
             {
-                DoWork?.Invoke();
-                backgroundWorker.RunWorkerAsync();
+                if (backgroundWorker.IsBusy || actions.Count == 0)
+                {
+                    return;
+                }
             }
+            DoWork?.Invoke();
+            backgroundWorker.RunWorkerAsync();
         }
     }
 }

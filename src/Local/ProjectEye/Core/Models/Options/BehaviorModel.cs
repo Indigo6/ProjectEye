@@ -9,6 +9,9 @@ namespace ProjectEye.Core.Models.Options
     [XmlRootAttribute("Behavior")]
     public class BehaviorModel
     {
+        public const string DefaultRestReminder = "身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！";
+        public const string LegacyDefaultRestAction = "眺望远处固定目标，慢慢眨 10 次眼";
+
         /// <summary>
         /// 全屏时跳过休息
         /// </summary>
@@ -29,6 +32,22 @@ namespace ProjectEye.Core.Models.Options
         /// 超时未选择时进入休息状态
         /// </summary>
         public bool IsHandleTimeoutRest { get; set; } = true;
+        /// <summary>
+        /// 提醒中展示的休息提醒和具体休息动作
+        /// </summary>
+        public string RestAction { get; set; } = DefaultRestReminder;
+        /// <summary>
+        /// 连续跳过确认阈值，0 表示不确认
+        /// </summary>
+        public int ConsecutiveSkipThreshold { get; set; } = 2;
+        /// <summary>
+        /// 是否在提醒中展示今日进度
+        /// </summary>
+        public bool ShowReminderFeedback { get; set; } = true;
+        /// <summary>
+        /// 休息结束后是否先由用户确认再开始下一轮
+        /// </summary>
+        public bool ConfirmBeforeEndingRest { get; set; } = true;
 
     }
 }

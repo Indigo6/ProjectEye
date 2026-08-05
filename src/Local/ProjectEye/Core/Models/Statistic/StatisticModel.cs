@@ -23,5 +23,9 @@ namespace ProjectEye.Core.Models.Statistic
         /// 跳过次数
         /// </summary>
         public int SkipCount { get; set; } = 0;
+        /// <summary>
+        /// 已完成休息次数
+        /// </summary>
+        public int CompletedBreaks { get; set; } = 0;
     }
 }

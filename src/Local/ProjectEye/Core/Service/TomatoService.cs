@@ -398,6 +398,37 @@ namespace ProjectEye.Core.Service
 
         #endregion
 
+        #region 清除番茄统计数据
+        /// <summary>
+        /// 清空全部番茄统计记录并重建今日记录
+        /// </summary>
+        public void ClearData()
+        {
+            backgroundWorker.AddAction(ClearDataCore);
+            backgroundWorker.Run();
+        }
+
+        /// <summary>
+        /// 清空全部番茄统计记录并重建今日记录
+        /// </summary>
+        public void ClearDataCore()
+        {
+            var freshToday = new Models.Statistic.TomatoModel()
+            {
+                Date = DateTime.Now.Date,
+                TomatoCount = 0,
+                RestartCount = 0
+            };
+            using (var db = new StatisticContext())
+            {
+                db.Tomatos.RemoveRange(db.Tomatos.ToList());
+                db.Tomatos.Add(freshToday);
+                db.SaveChanges();
+            }
+            tomatoDataToday = freshToday;
+        }
+        #endregion
+
         #region 查找日期范围内的数据
         /// <summary>
         /// 查找范围内的数据
