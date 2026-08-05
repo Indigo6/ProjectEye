@@ -364,6 +364,11 @@ final class StatisticsStore {
         try csv.write(to: url, atomically: true, encoding: .utf8)
     }
 
+    func clearAll() {
+        records.removeAll()
+        save()
+    }
+
     private func updateToday(_ body: (inout DailyStatistics) -> Void) {
         let key = Self.dateFormatter.string(from: Date())
         if let index = records.firstIndex(where: { $0.date == key }) {

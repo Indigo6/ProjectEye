@@ -218,6 +218,9 @@
     <sys:String x:Key="Lang_DataWindowSkipImagePath">Skip placeholder image</sys:String>
     <sys:String x:Key="Lang_StatisticsWindow">Statistics window</sys:String>
     <sys:String x:Key="Lang_ExportMonthData">Export month data</sys:String>
+    <sys:String x:Key="Lang_ClearStatistics">Clear statistics</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsTitle">Clear statistics?</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsConfirm">Clear all local statistics? This will delete all work, rest, skip and tomato records and cannot be undone.</sys:String>
     <sys:String x:Key="Lang_Minimum">Minimum</sys:String>
     <sys:String x:Key="Lang_Learnmore">Learn more</sys:String>
     <sys:String x:Key="Lang_HandleTimeoutAutoRest">Choose to rest while timeout</sys:String>

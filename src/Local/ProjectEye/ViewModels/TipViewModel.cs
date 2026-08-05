@@ -42,6 +42,7 @@ namespace ProjectEye.ViewModels
         private readonly PreAlertService preAlert;
         private readonly ThemeService theme;
         private int consecutiveSkipCount;
+        private bool shouldCountCurrentRest;
 
         public event ViewModelEventHandler ChangedEvent;
 
@@ -76,6 +77,7 @@ namespace ProjectEye.ViewModels
             theme.OnChangedTheme += Theme_OnChangedTheme;
             ChangedEvent += TipViewModel_ChangedEvent;
             main.OnHandleTimeout += Main_OnHandleTimeout;
+            main.OnLeaveEvent += Main_OnLeave;
             LoadConfig();
 
         }
@@ -85,7 +87,7 @@ namespace ProjectEye.ViewModels
             if (config.options.Behavior.IsHandleTimeoutRest)
             {
                 //  进入休息状态
-                resetCommand_action(null);
+                StartRest(true);
             }
             else
             {
@@ -94,6 +96,13 @@ namespace ProjectEye.ViewModels
                 //进入离开状态
                 main.OnLeave();
             }
+        }
+
+        private void Main_OnLeave(object service, int msg)
+        {
+            shouldCountCurrentRest = false;
+            reset.Abort();
+            Init();
         }
 
         private void Theme_OnChangedTheme(string OldThemeName, string NewThemeName)
@@ -502,12 +511,13 @@ namespace ProjectEye.ViewModels
             {
                 sound.Play();
             }
-            if (config.options.General.Data)
+            if (config.options.General.Data && shouldCountCurrentRest)
             {
                 statistic.Add(StatisticType.CompletedBreaks, 1);
             }
             //重启计时
             main.ReStart();
+            shouldCountCurrentRest = true;
         }
 
         private void Init()
@@ -519,6 +529,12 @@ namespace ProjectEye.ViewModels
 
         private void resetCommand_action(object obj)
         {
+            StartRest(false);
+        }
+
+        private void StartRest(bool automatic)
+        {
+            shouldCountCurrentRest = !automatic || !main.IsUserLeave();
             consecutiveSkipCount = 0;
             main.StopBusyListener();
             CountDownVisibility = System.Windows.Visibility.Visible;
@@ -591,7 +607,7 @@ namespace ProjectEye.ViewModels
             if (!config.options.Style.IsTipAsk)
             {
                 //进入休息
-                resetCommand_action(null);
+                StartRest(true);
                 return;
             }
             //预提醒
@@ -600,7 +616,7 @@ namespace ProjectEye.ViewModels
                 if (preAlert.PreAlertAction == PreAlertAction.Goto)
                 {
                     //进入休息
-                    resetCommand_action(null);
+                    StartRest(true);
                     return;
                 }
             }
@@ -608,7 +624,7 @@ namespace ProjectEye.ViewModels
             if (config.options.Behavior.IsDisabledSkip)
             {
                 //进入休息
-                resetCommand_action(null);
+                StartRest(true);
                 return;
             }
 

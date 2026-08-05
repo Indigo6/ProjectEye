@@ -269,6 +269,32 @@ namespace ProjectEye.Core.Service
 
         #endregion
 
+        #region 清除统计数据
+        /// <summary>
+        /// 清空全部本地统计记录并重建今日记录
+        /// </summary>
+        public void ClearStatistics()
+        {
+            backgroundWorker.AddAction(ClearStatisticsCore);
+            backgroundWorker.Run();
+        }
+
+        /// <summary>
+        /// 清空全部本地统计记录并重建今日记录
+        /// </summary>
+        public void ClearStatisticsCore()
+        {
+            var freshToday = GetNewdayData(DateTime.Now.Date);
+            using (var db = new StatisticContext())
+            {
+                db.Statistics.RemoveRange(db.Statistics.ToList());
+                db.Statistics.Add(freshToday);
+                db.SaveChanges();
+            }
+            todayStatistic = freshToday;
+        }
+        #endregion
+
         #region 获取一个初始的指定日期统计模型数据
         /// <summary>
         /// 获取一个初始的指定日期统计模型数据

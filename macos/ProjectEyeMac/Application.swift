@@ -36,6 +36,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private var preAlertSent = false
     private var tomatoWorkCount = 0
     private var consecutiveSkips = 0
+    private var shouldCountCurrentRest = true
 
     private var settings: AppSettings { settingsStore.settings }
 
@@ -60,6 +61,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             repeats: true
         )
         RunLoop.main.add(tickTimer!, forMode: .common)
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screenParametersDidChange),
+            name: NSApplication.didChangeScreenParametersNotification,
+            object: nil
+        )
         updateStatus()
         showMainWindow()
         runUISmokeTestIfRequested()
@@ -185,7 +192,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             if remaining <= 0 { handleStandardWorkFinished() }
         case .waitingForRest:
             remaining -= 1
-            if remaining <= 0, settings.autoStartRest { beginRest() }
+            if remaining <= 0, settings.autoStartRest { beginRest(automatic: true) }
         case .resting:
             if settings.statisticsEnabled { statisticsStore.addResting(seconds: 1) }
             remaining -= 1
@@ -272,33 +279,32 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         guard breakWindows.isEmpty else { return }
         let today = statisticsStore.todayRecord()
         if settings.askBeforeRest {
+            shouldCountCurrentRest = false
             phase = .waitingForRest
             remaining = settings.promptTimeoutSeconds
         } else {
+            shouldCountCurrentRest = userIsPresent
             consecutiveSkips = 0
             phase = .resting
             remaining = settings.restSeconds
         }
-        breakWindows = NSScreen.screens.map { screen in
-            BreakWindowController(
-                screen: screen,
-                settings: settings,
-                todayCompletedBreaks: today.completedBreaks,
-                todaySkipCount: today.skipCount,
-                beginRest: { [weak self] in self?.beginRest() },
-                skipRest: { [weak self] in self?.skipRest() }
-            )
-        }
+        breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
         updateBreakWindows()
         breakWindows.forEach { $0.present(animated: settings.animationsEnabled) }
+        breakWindows.forEach { $0.window?.orderFrontRegardless() }
         breakWindows.first?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
     private func beginRest() {
+        beginRest(automatic: false)
+    }
+
+    private func beginRest(automatic: Bool) {
         consecutiveSkips = 0
         phase = .resting
         remaining = settings.restSeconds
+        shouldCountCurrentRest = automatic ? userIsPresent : true
         updateBreakWindows()
     }
 
@@ -325,7 +331,9 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private func finishStandardRest() {
         closeBreakWindows()
         consecutiveSkips = 0
-        if settings.statisticsEnabled { statisticsStore.addCompletedBreak() }
+        if settings.statisticsEnabled, shouldCountCurrentRest, userIsPresent {
+            statisticsStore.addCompletedBreak()
+        }
         if settings.soundEnabled { soundService.play(path: settings.soundPath) }
         notificationService.notify(
             title: "休息完成",
@@ -339,6 +347,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         phase = .standardWork
         remaining = settings.workMinutes * 60
         preAlertSent = false
+        shouldCountCurrentRest = true
     }
 
     private func finishTomatoWork() {
@@ -431,8 +440,46 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         breakWindows.removeAll()
     }
 
+    private func makeBreakWindow(screen: NSScreen) -> BreakWindowController {
+        let today = statisticsStore.todayRecord()
+        return BreakWindowController(
+            screen: screen,
+            settings: settings,
+            todayCompletedBreaks: today.completedBreaks,
+            todaySkipCount: today.skipCount,
+            beginRest: { [weak self] in self?.beginRest() },
+            skipRest: { [weak self] in self?.skipRest() }
+        )
+    }
+
+    @objc private func screenParametersDidChange() {
+        guard !breakWindows.isEmpty else { return }
+        let screens = NSScreen.screens
+        for controller in breakWindows
+        where !screens.contains(where: { $0.frame == controller.screen.frame })
+        {
+            controller.close()
+        }
+        breakWindows.removeAll { controller in
+            !screens.contains(where: { $0.frame == controller.screen.frame })
+        }
+        for screen in screens
+        where !breakWindows.contains(where: { $0.screen.frame == screen.frame })
+        {
+            let controller = makeBreakWindow(screen: screen)
+            breakWindows.append(controller)
+            controller.present(animated: false)
+        }
+        breakWindows.forEach { $0.refreshFrame() }
+        updateBreakWindows()
+    }
+
     private func updateBreakWindows() {
         breakWindows.forEach { $0.countdownLabel.stringValue = countdownText }
+    }
+
+    private var userIsPresent: Bool {
+        SystemActivity.idleSeconds < Double(settings.idleThresholdSeconds)
     }
 
     private var countdownText: String {
@@ -677,6 +724,14 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 statistics.todayRecord().completedBreaks == 1
             else {
                 throw SelfTestError.failed("statistics persistence")
+            }
+            statistics.clearAll()
+            guard
+                statistics.allRecords.isEmpty,
+                statistics.todayRecord().workingSeconds == 0,
+                statistics.todayRecord().completedBreaks == 0
+            else {
+                throw SelfTestError.failed("statistics clear")
             }
             print("ProjectEye self-test passed")
         } catch {

@@ -224,6 +224,9 @@
     <sys:String x:Key="Lang_DataWindowSkipImagePath">跳过次数占位图片</sys:String>
     <sys:String x:Key="Lang_StatisticsWindow">数据统计窗口</sys:String>
     <sys:String x:Key="Lang_ExportMonthData">导出本月数据</sys:String>
+    <sys:String x:Key="Lang_ClearStatistics">清除统计</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsTitle">清除统计数据？</sys:String>
+    <sys:String x:Key="Lang_ClearStatisticsConfirm">确定要清除所有本地统计数据吗？将删除全部用眼、休息、跳过和番茄记录，且无法撤销。</sys:String>
     <sys:String x:Key="Lang_Minimum">最低</sys:String>
     <sys:String x:Key="Lang_Learnmore">了解更多</sys:String>
     <sys:String x:Key="Lang_HandleTimeoutAutoRest">超时未选择时进入休息状态</sys:String>

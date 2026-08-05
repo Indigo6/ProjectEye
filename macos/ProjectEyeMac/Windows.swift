@@ -94,6 +94,7 @@ final class MainWindowController: NSWindowController {
 
 final class BreakWindowController: NSWindowController {
     let countdownLabel = NSTextField(labelWithString: "")
+    let screen: NSScreen
     private let settings: AppSettings
 
     init(
@@ -104,6 +105,7 @@ final class BreakWindowController: NSWindowController {
         beginRest: @escaping () -> Void,
         skipRest: @escaping () -> Void
     ) {
+        self.screen = screen
         self.settings = settings
         let window = NSWindow(
             contentRect: screen.frame,
@@ -188,6 +190,7 @@ final class BreakWindowController: NSWindowController {
 
     func present(animated: Bool) {
         guard let window else { return }
+        window.setFrame(screen.frame, display: true)
         if animated {
             window.alphaValue = 0
             showWindow(nil)
@@ -198,6 +201,13 @@ final class BreakWindowController: NSWindowController {
         } else {
             showWindow(nil)
         }
+        window.orderFrontRegardless()
+    }
+
+    func refreshFrame() {
+        guard let window else { return }
+        window.setFrame(screen.frame, display: true)
+        window.orderFrontRegardless()
     }
 }
 
@@ -507,7 +517,12 @@ final class PreferencesWindowController: NSWindowController {
 }
 
 final class StatisticsWindowController: NSWindowController {
+    private let store: StatisticsStore
+    private let body: NSTextField
+
     init(store: StatisticsStore) {
+        self.store = store
+        self.body = NSTextField(wrappingLabelWithString: "")
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 720, height: 420),
             styleMask: [.titled, .closable, .resizable],
@@ -521,6 +536,34 @@ final class StatisticsWindowController: NSWindowController {
             labelWithString: "日期          用眼       休息       跳过   完成   番茄   视力测试"
         )
         header.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
+        body.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+
+        let export = ActionButton(title: "导出 CSV…") {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "ProjectEye-statistics.csv"
+            if panel.runModal() == .OK, let url = panel.url {
+                do { try store.exportCSV(to: url) }
+                catch { NSAlert(error: error).runModal() }
+            }
+        }
+        let clear = ActionButton(title: "清除数据…") { [weak self] in
+            self?.confirmClear()
+        }
+        let actions = NSStackView(views: [export, clear])
+        actions.orientation = .horizontal
+        actions.spacing = 12
+        let stack = NSStackView(views: [header, body, actions])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 16
+        stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
+        window.contentView = stack
+        reload()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func reload() {
         let bodyText = store.lastSevenDays.map { item -> String in
             let eye = item.eyeTestScores.isEmpty
                 ? "—"
@@ -536,26 +579,20 @@ final class StatisticsWindowController: NSWindowController {
                 eye
             )
         }.joined(separator: "\n")
-        let body = NSTextField(wrappingLabelWithString: bodyText.isEmpty ? "暂无统计数据" : bodyText)
-        body.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-
-        let export = ActionButton(title: "导出 CSV…") {
-            let panel = NSSavePanel()
-            panel.nameFieldStringValue = "ProjectEye-statistics.csv"
-            if panel.runModal() == .OK, let url = panel.url {
-                do { try store.exportCSV(to: url) }
-                catch { NSAlert(error: error).runModal() }
-            }
-        }
-        let stack = NSStackView(views: [header, body, export])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 16
-        stack.edgeInsets = NSEdgeInsets(top: 24, left: 24, bottom: 24, right: 24)
-        window.contentView = stack
+        body.stringValue = bodyText.isEmpty ? "暂无统计数据" : bodyText
     }
 
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    private func confirmClear() {
+        let alert = NSAlert()
+        alert.messageText = "清除统计数据？"
+        alert.informativeText = "将删除所有本地统计记录，包括今日数据、番茄数据和视力测试记录。此操作无法撤销。"
+        alert.addButton(withTitle: "清除")
+        alert.addButton(withTitle: "取消")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        store.clearAll()
+        reload()
+    }
 }
 
 final class EyeTestWindowController: NSWindowController {

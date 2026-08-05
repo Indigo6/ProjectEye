@@ -397,17 +397,25 @@
                         </Grid.ColumnDefinitions>
                         <!--<TextBlock Text="{DynamicResource Lang_Monthly}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>-->
                         <date:DatePicker SelectedYear="{Binding Data.Year,Mode=TwoWay}" SelectedMonth="{Binding Data.Month,Mode=TwoWay}" Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Left" />
-                        <ui:Project1UIButton 
-            Command="{Binding exportDataCommand}"
-            Content="{DynamicResource Lang_ExportMonthData}"
-                            Icon="Export"
-                            Padding="10,6"
-                            Grid.Column="1"
-                            Margin="0,0,10,0"
-                Width="auto"
-                            HorizontalAlignment="Right"
-                Height="auto"
-                Style="{DynamicResource basic}"/>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <ui:Project1UIButton
+                                Command="{Binding clearDataCommand}"
+                                Content="{DynamicResource Lang_ClearStatistics}"
+                                Padding="10,6"
+                                Margin="0,0,10,0"
+                                Width="auto"
+                                Height="auto"
+                                Style="{DynamicResource basic}"/>
+                            <ui:Project1UIButton
+                                Command="{Binding exportDataCommand}"
+                                Content="{DynamicResource Lang_ExportMonthData}"
+                                Icon="Export"
+                                Padding="10,6"
+                                Margin="0,0,10,0"
+                                Width="auto"
+                                Height="auto"
+                                Style="{DynamicResource basic}"/>
+                        </StackPanel>
                     </Grid>
                     <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2">
                         <Grid Margin="18">

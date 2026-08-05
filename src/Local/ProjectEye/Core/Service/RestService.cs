@@ -54,6 +54,19 @@ namespace ProjectEye.Core.Service
             RestStart?.Invoke(this, timed);
         }
         /// <summary>
+        /// 中断休息，不触发完成事件
+        /// </summary>
+        public void Abort()
+        {
+            if (!timer.IsEnabled)
+            {
+                return;
+            }
+            timer.Stop();
+            timed = config.options.General.RestTime;
+            WindowManager.Hide("TipWindow");
+        }
+        /// <summary>
         /// 休息结束
         /// </summary>
         private void End()
