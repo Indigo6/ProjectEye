@@ -191,7 +191,7 @@ namespace Project1.UI.Controls
 
         #region 是否穿透窗口
 
-        public static readonly DependencyProperty IsThruWindowProperty = DependencyProperty.Register("IsThruWindow", typeof(bool), typeof(Project1UIWindow), new PropertyMetadata(false));
+        public static readonly DependencyProperty IsThruWindowProperty = DependencyProperty.Register("IsThruWindow", typeof(bool), typeof(Project1UIWindow), new PropertyMetadata(false, OnIsThruWindowChanged));
 
         /// <summary>
         /// 是否穿透窗口
@@ -200,6 +200,11 @@ namespace Project1.UI.Controls
         {
             get { return (bool)GetValue(IsThruWindowProperty); }
             set { SetValue(IsThruWindowProperty, value); }
+        }
+
+        private static void OnIsThruWindowChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            (d as Project1UIWindow)?.UpdateThruWindowStyle();
         }
         #endregion
         #endregion
@@ -761,13 +766,32 @@ namespace Project1.UI.Controls
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
-            if (IsThruWindow)
-            {
-                IntPtr hwnd = new WindowInteropHelper(this).Handle; uint extendedStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
-                SetWindowLong(hwnd, GWL_EXSTYLE, extendedStyle | WS_EX_TRANSPARENT);
-            }
+            UpdateThruWindowStyle();
         }
         #endregion
+
+        private void UpdateThruWindowStyle()
+        {
+            if (!IsInitialized)
+            {
+                return;
+            }
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+            {
+                return;
+            }
+            uint extendedStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+            if (IsThruWindow)
+            {
+                extendedStyle |= WS_EX_TRANSPARENT;
+            }
+            else
+            {
+                extendedStyle &= ~(uint)WS_EX_TRANSPARENT;
+            }
+            SetWindowLong(hwnd, GWL_EXSTYLE, extendedStyle);
+        }
 
         #region 7.主题
         public void SetTheme(string s)

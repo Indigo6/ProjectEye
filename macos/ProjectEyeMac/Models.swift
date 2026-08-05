@@ -43,6 +43,7 @@ struct AppSettings: Codable, Equatable {
     var autoStartRest = true
     var promptTimeoutSeconds = 20
     var clickThroughOverlay = false
+    var confirmBeforeEndingRest = true
 
     var preAlertEnabled = false
     var preAlertSeconds = 20
@@ -82,6 +83,7 @@ struct AppSettings: Codable, Equatable {
         case statisticsEnabled, leaveDetectionEnabled, idleThresholdSeconds, launchAtLogin
         case skipWhenFullscreen, processSkipEnabled, processAllowlist, disableSkip
         case askBeforeRest, autoStartRest, promptTimeoutSeconds, clickThroughOverlay
+        case confirmBeforeEndingRest
         case preAlertEnabled, preAlertSeconds, preAlertSound, preAlertTitle, preAlertMessage
         case themeMode, autoDarkMode, darkStartHour, darkEndHour, accentHex, overlayOpacity
         case reminderText, consecutiveSkipThreshold, showReminderFeedback
@@ -113,6 +115,7 @@ struct AppSettings: Codable, Equatable {
         autoStartRest = try container.decodeIfPresent(Bool.self, forKey: .autoStartRest) ?? true
         promptTimeoutSeconds = try container.decodeIfPresent(Int.self, forKey: .promptTimeoutSeconds) ?? 20
         clickThroughOverlay = try container.decodeIfPresent(Bool.self, forKey: .clickThroughOverlay) ?? false
+        confirmBeforeEndingRest = try container.decodeIfPresent(Bool.self, forKey: .confirmBeforeEndingRest) ?? true
         preAlertEnabled = try container.decodeIfPresent(Bool.self, forKey: .preAlertEnabled) ?? false
         preAlertSeconds = try container.decodeIfPresent(Int.self, forKey: .preAlertSeconds) ?? 20
         preAlertSound = try container.decodeIfPresent(Bool.self, forKey: .preAlertSound) ?? true
@@ -185,6 +188,7 @@ struct AppSettings: Codable, Equatable {
         try container.encode(autoStartRest, forKey: .autoStartRest)
         try container.encode(promptTimeoutSeconds, forKey: .promptTimeoutSeconds)
         try container.encode(clickThroughOverlay, forKey: .clickThroughOverlay)
+        try container.encode(confirmBeforeEndingRest, forKey: .confirmBeforeEndingRest)
         try container.encode(preAlertEnabled, forKey: .preAlertEnabled)
         try container.encode(preAlertSeconds, forKey: .preAlertSeconds)
         try container.encode(preAlertSound, forKey: .preAlertSound)

@@ -83,6 +83,9 @@
     <sys:String x:Key="Lang_SkipConfirmationTitle">Confirm skipping again?</sys:String>
     <sys:String x:Key="Lang_SkipConfirmationMessage">Today you completed {0} breaks and skipped {1}. Repeated skips can make the reminder ineffective. Skip anyway?</sys:String>
     <sys:String x:Key="Lang_ReminderFeedback">Today: {0} breaks completed, {1} skipped</sys:String>
+    <sys:String x:Key="Lang_ConfirmBeforeEndingRest">Wait for confirmation before starting the next round after a break</sys:String>
+    <sys:String x:Key="Lang_RestFinishedTitle">Break finished</sys:String>
+    <sys:String x:Key="Lang_RestFinishedAction">Break finished, start the next round</sys:String>
 
 
     <sys:String x:Key="Lang_About">About</sys:String>

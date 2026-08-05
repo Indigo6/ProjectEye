@@ -67,26 +67,44 @@ namespace ProjectEye.Core.Service
             WindowManager.Hide("TipWindow");
         }
         /// <summary>
-        /// 休息结束
+        /// 暂停休息，保留剩余时间
         /// </summary>
-        private void End()
+        public void Pause()
         {
-            WindowManager.Hide("TipWindow");
+            timer.Stop();
+        }
+        /// <summary>
+        /// 恢复暂停的休息
+        /// </summary>
+        public void Resume()
+        {
+            if (timed <= 0 || timer.IsEnabled)
+            {
+                return;
+            }
+            timer.Start();
+        }
+        /// <summary>
+        /// 用户确认休息结束后继续下一轮
+        /// </summary>
+        public void ConfirmRestCompleted()
+        {
             timer.Stop();
             timed = config.options.General.RestTime;
             main.ReStartWorkTimerWatch();
             OnResetCompleted();
-
         }
         private void timer_Tick(object sender, EventArgs e)
         {
-            if (timed <= 1)
+            timed--;
+            if (timed <= 0)
             {
-                End();
+                timed = 0;
+                timer.Stop();
+                OnTimeChanged();
             }
             else
             {
-                timed--;
                 OnTimeChanged();
             }
         }

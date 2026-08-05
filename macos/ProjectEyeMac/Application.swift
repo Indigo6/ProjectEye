@@ -5,6 +5,7 @@ private enum TimerPhase {
     case standardWork
     case waitingForRest
     case resting
+    case restFinished
     case tomatoWork
     case tomatoRest
 }
@@ -198,6 +199,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             remaining -= 1
             updateBreakWindows()
             if remaining <= 0 { finishStandardRest() }
+        case .restFinished:
+            break
         case .tomatoWork:
             if settings.statisticsEnabled { statisticsStore.addWorking(seconds: 1) }
             remaining -= 1
@@ -226,9 +229,21 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         if away != wasAway {
             wasAway = away
             if away {
+                shouldCountCurrentRest = false
                 closeBreakWindows()
             } else {
-                resetCurrentMode(countRestart: false)
+                switch phase {
+                case .resting, .restFinished:
+                    if breakWindows.isEmpty {
+                        breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
+                        breakWindows.forEach { $0.present(animated: settings.animationsEnabled) }
+                        breakWindows.forEach { $0.window?.orderFrontRegardless() }
+                        breakWindows.first?.window?.makeKeyAndOrderFront(nil)
+                    }
+                    updateBreakWindows()
+                default:
+                    resetCurrentMode(countRestart: false)
+                }
             }
         }
     }
@@ -329,6 +344,21 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func finishStandardRest() {
+        guard !settings.confirmBeforeEndingRest else {
+            phase = .restFinished
+            remaining = 0
+            updateBreakWindows()
+            updateStatus()
+            return
+        }
+        completeStandardRest()
+    }
+
+    private func confirmRestFinished() {
+        completeStandardRest()
+    }
+
+    private func completeStandardRest() {
         closeBreakWindows()
         consecutiveSkips = 0
         if settings.statisticsEnabled, shouldCountCurrentRest, userIsPresent {
@@ -448,7 +478,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             beginRest: { [weak self] in self?.beginRest() },
-            skipRest: { [weak self] in self?.skipRest() }
+            skipRest: { [weak self] in self?.skipRest() },
+            confirmRestFinished: { [weak self] in self?.confirmRestFinished() }
         )
     }
 
@@ -475,7 +506,11 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func updateBreakWindows() {
-        breakWindows.forEach { $0.countdownLabel.stringValue = countdownText }
+        if phase == .restFinished {
+            breakWindows.forEach { $0.showRestFinished() }
+        } else {
+            breakWindows.forEach { $0.countdownLabel.stringValue = countdownText }
+        }
     }
 
     private var userIsPresent: Bool {
@@ -514,6 +549,9 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             case .resting:
                 statusLabel.title = "休息中：\(format(seconds: remaining))"
                 icon = "🌿"
+            case .restFinished:
+                statusLabel.title = "休息完成，等待确认"
+                icon = "✅"
             case .tomatoWork:
                 statusLabel.title = "番茄工作 \(tomatoWorkCount % 4 + 1)/4：\(format(seconds: remaining))"
                 icon = "🍅"
@@ -580,7 +618,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             beginRest: { [weak self] in self?.closePreview() },
-            skipRest: { [weak self] in self?.closePreview() }
+            skipRest: { [weak self] in self?.closePreview() },
+            confirmRestFinished: { [weak self] in self?.closePreview() }
         )
         controller.countdownLabel.stringValue = format(seconds: settings.restSeconds)
         previewWindow = controller

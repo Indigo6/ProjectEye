@@ -44,6 +44,10 @@ namespace ProjectEye.Core.Models.Options
         /// 是否在提醒中展示今日进度
         /// </summary>
         public bool ShowReminderFeedback { get; set; } = true;
+        /// <summary>
+        /// 休息结束后是否先由用户确认再开始下一轮
+        /// </summary>
+        public bool ConfirmBeforeEndingRest { get; set; } = true;
 
     }
 }

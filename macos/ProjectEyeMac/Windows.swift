@@ -96,6 +96,9 @@ final class BreakWindowController: NSWindowController {
     let countdownLabel = NSTextField(labelWithString: "")
     let screen: NSScreen
     private let settings: AppSettings
+    private let restFinishedTitle = NSTextField(labelWithString: "休息完成")
+    private let restFinishedButton: ActionButton
+    private let confirmRestFinished: () -> Void
 
     init(
         screen: NSScreen,
@@ -103,10 +106,16 @@ final class BreakWindowController: NSWindowController {
         todayCompletedBreaks: Int,
         todaySkipCount: Int,
         beginRest: @escaping () -> Void,
-        skipRest: @escaping () -> Void
+        skipRest: @escaping () -> Void,
+        confirmRestFinished: @escaping () -> Void
     ) {
         self.screen = screen
         self.settings = settings
+        self.confirmRestFinished = confirmRestFinished
+        let finishedTitle = NSTextField(labelWithString: "休息完成")
+        let finishedButton = ActionButton(title: "休息完成，开始下一轮", handler: {})
+        restFinishedTitle = finishedTitle
+        restFinishedButton = finishedButton
         let window = NSWindow(
             contentRect: screen.frame,
             styleMask: [.borderless],
@@ -166,6 +175,8 @@ final class BreakWindowController: NSWindowController {
             row.spacing = 16
             views.append(row)
         }
+        views.append(finishedTitle)
+        views.append(finishedButton)
 
         let stack = NSStackView(views: views)
         stack.orientation = .vertical
@@ -180,10 +191,23 @@ final class BreakWindowController: NSWindowController {
             stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
             reminder.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+            finishedTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
         ])
         window.contentView = content
         super.init(window: window)
+        restFinishedTitle.font = .systemFont(ofSize: 30, weight: .semibold)
+        restFinishedTitle.textColor = .labelColor
+        restFinishedTitle.alignment = .center
+        restFinishedTitle.maximumNumberOfLines = 2
+        restFinishedTitle.lineBreakMode = .byWordWrapping
+        restFinishedTitle.isHidden = true
+
+        restFinishedButton.bezelStyle = .rounded
+        restFinishedButton.font = .systemFont(ofSize: 17, weight: .medium)
+        restFinishedButton.keyEquivalent = "\r"
+        restFinishedButton.isHidden = true
+        restFinishedButton.handler = confirmRestFinished
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -208,6 +232,14 @@ final class BreakWindowController: NSWindowController {
         guard let window else { return }
         window.setFrame(screen.frame, display: true)
         window.orderFrontRegardless()
+    }
+
+    func showRestFinished() {
+        countdownLabel.stringValue = "00:00"
+        restFinishedTitle.isHidden = false
+        restFinishedButton.isHidden = false
+        window?.ignoresMouseEvents = false
+        window?.makeKeyAndOrderFront(nil)
     }
 }
 
@@ -235,6 +267,7 @@ final class PreferencesWindowController: NSWindowController {
     private let skipThreshold = NSTextField()
     private let skipThresholdHint = NSTextField(wrappingLabelWithString: "0 关闭确认；1 每次确认；2 从连续第 2 次起确认，最高 10")
     private let askBeforeRest = NSButton(checkboxWithTitle: "开始休息前询问", target: nil, action: nil)
+    private let confirmEnd = NSButton(checkboxWithTitle: "休息结束后先确认再开始下一轮", target: nil, action: nil)
     private let autoStart = NSButton(checkboxWithTitle: "询问超时后自动开始休息", target: nil, action: nil)
     private let promptTimeout = NSTextField()
     private let clickThrough = NSButton(checkboxWithTitle: "直接休息时允许鼠标穿透", target: nil, action: nil)
@@ -299,6 +332,7 @@ final class PreferencesWindowController: NSWindowController {
             single(fullscreenSkip), single(processSkip),
             row("白名单（逗号分隔）", processList),
             single(disableSkip), single(askBeforeRest), single(autoStart),
+            single(confirmEnd),
             row("询问超时（秒）", promptTimeout),
             single(clickThrough),
             single(showReminderFeedback),
@@ -434,6 +468,7 @@ final class PreferencesWindowController: NSWindowController {
         reminderText.stringValue = settings.resolvedReminderText
         skipThreshold.integerValue = settings.resolvedConsecutiveSkipThreshold
         set(askBeforeRest, settings.askBeforeRest)
+        set(confirmEnd, settings.confirmBeforeEndingRest)
         set(autoStart, settings.autoStartRest)
         promptTimeout.integerValue = settings.promptTimeoutSeconds
         set(clickThrough, settings.clickThroughOverlay)
@@ -481,6 +516,7 @@ final class PreferencesWindowController: NSWindowController {
         value.reminderText = reminderText.stringValue
         value.consecutiveSkipThreshold = skipThreshold.integerValue
         value.askBeforeRest = bool(askBeforeRest)
+        value.confirmBeforeEndingRest = bool(confirmEnd)
         value.autoStartRest = bool(autoStart)
         value.promptTimeoutSeconds = promptTimeout.integerValue
         value.clickThroughOverlay = bool(clickThrough)

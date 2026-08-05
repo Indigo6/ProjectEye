@@ -77,6 +77,48 @@ namespace ProjectEye.Models
             }
         }
 
+        private Visibility RestFinishedVisibility_ = Visibility.Hidden;
+        /// <summary>
+        /// 休息完成确认面板可视状态
+        /// </summary>
+        public Visibility RestFinishedVisibility
+        {
+            get { return RestFinishedVisibility_; }
+            set
+            {
+                RestFinishedVisibility_ = value;
+                OnPropertyChanged("RestFinishedVisibility");
+            }
+        }
+
+        private string RestFinishedTitle_;
+        /// <summary>
+        /// 休息完成标题
+        /// </summary>
+        public string RestFinishedTitle
+        {
+            get { return RestFinishedTitle_; }
+            set
+            {
+                RestFinishedTitle_ = value;
+                OnPropertyChanged();
+            }
+        }
+
+        private string RestFinishedAction_;
+        /// <summary>
+        /// 休息完成确认按钮文字
+        /// </summary>
+        public string RestFinishedAction
+        {
+            get { return RestFinishedAction_; }
+            set
+            {
+                RestFinishedAction_ = value;
+                OnPropertyChanged();
+            }
+        }
+
         private string T_;
         /// <summary>
         /// 提醒间隔（分钟）

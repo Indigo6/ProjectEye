@@ -79,6 +79,9 @@
     <sys:String x:Key="Lang_RestAction">休息提醒和动作</sys:String>
     <sys:String x:Key="Lang_DefaultRestAction">身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！</sys:String>
     <sys:String x:Key="Lang_ShowReminderFeedback">提醒中显示休息提醒和今日进度</sys:String>
+    <sys:String x:Key="Lang_ConfirmBeforeEndingRest">休息结束后先确认再开始下一轮</sys:String>
+    <sys:String x:Key="Lang_RestFinishedTitle">休息完成</sys:String>
+    <sys:String x:Key="Lang_RestFinishedAction">休息完成，开始下一轮</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThreshold">连续跳过确认阈值</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 为关闭；1 为每次都确认；2 为连续第 2 次起确认，最高 10</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> 次起确认（0 关闭）</sys:String>

@@ -32,6 +32,10 @@ namespace ProjectEye.ViewModels
         /// 跳过命令
         /// </summary>
         public Command busyCommand { get; set; }
+        /// <summary>
+        /// 休息完成后继续下一轮
+        /// </summary>
+        public Command completeRestCommand { get; set; }
 
         private readonly RestService reset;
         private readonly SoundService sound;
@@ -43,6 +47,10 @@ namespace ProjectEye.ViewModels
         private readonly ThemeService theme;
         private int consecutiveSkipCount;
         private bool shouldCountCurrentRest;
+        private bool isCompletingRest;
+        private bool restInterruptedByAway;
+        private bool restFinishedInterruptedByAway;
+        private bool resumingFromAway;
 
         public event ViewModelEventHandler ChangedEvent;
 
@@ -67,6 +75,7 @@ namespace ProjectEye.ViewModels
 
             resetCommand = new Command(new Action<object>(resetCommand_action));
             busyCommand = new Command(new Action<object>(busyCommand_action));
+            completeRestCommand = new Command(new Action<object>(completeRestCommand_action));
 
             this.statistic = statistic;
 
@@ -78,6 +87,7 @@ namespace ProjectEye.ViewModels
             ChangedEvent += TipViewModel_ChangedEvent;
             main.OnHandleTimeout += Main_OnHandleTimeout;
             main.OnLeaveEvent += Main_OnLeave;
+            main.OnStart += Main_OnStart;
             LoadConfig();
 
         }
@@ -101,8 +111,43 @@ namespace ProjectEye.ViewModels
         private void Main_OnLeave(object service, int msg)
         {
             shouldCountCurrentRest = false;
+            if (CountDownVisibility == Visibility.Visible)
+            {
+                restInterruptedByAway = true;
+                reset.Pause();
+                return;
+            }
+            if (RestFinishedVisibility == Visibility.Visible)
+            {
+                restInterruptedByAway = true;
+                restFinishedInterruptedByAway = true;
+                return;
+            }
             reset.Abort();
             Init();
+        }
+
+        private void Main_OnStart(object service, int msg)
+        {
+            if (!restInterruptedByAway)
+            {
+                return;
+            }
+            restInterruptedByAway = false;
+            if (restFinishedInterruptedByAway)
+            {
+                restFinishedInterruptedByAway = false;
+                IsThruWindow = false;
+                resumingFromAway = true;
+                WindowManager.Show("TipWindow");
+                resumingFromAway = false;
+                ShowRestFinished();
+                return;
+            }
+            resumingFromAway = true;
+            WindowManager.Show("TipWindow");
+            resumingFromAway = false;
+            reset.Resume();
         }
 
         private void Theme_OnChangedTheme(string OldThemeName, string NewThemeName)
@@ -120,6 +165,10 @@ namespace ProjectEye.ViewModels
 
         private void TipViewModel_OnWShow(object sender, EventArgs e)
         {
+            if (resumingFromAway)
+            {
+                return;
+            }
             UpdateVariable();
             if (!config.options.Style.IsThruTipWindow)
             {
@@ -182,6 +231,10 @@ namespace ProjectEye.ViewModels
                     feedbackTemplate,
                     statistic.GetTodayData().CompletedBreaks,
                     statistic.GetTodayData().SkipCount);
+                RestFinishedTitle = Application.Current.TryFindResource("Lang_RestFinishedTitle") as string
+                    ?? "休息完成";
+                RestFinishedAction = Application.Current.TryFindResource("Lang_RestFinishedAction") as string
+                    ?? "休息完成，开始下一轮";
             }
             catch (Exception ex)
             {
@@ -290,6 +343,7 @@ namespace ProjectEye.ViewModels
             {
                 CreateReminderFeedback(container);
             }
+            CreateRestFinishedPanel(container);
 
             WindowInstance.Content = container;
         }
@@ -340,6 +394,64 @@ namespace ProjectEye.ViewModels
                 UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
             });
             container.Children.Add(feedback);
+        }
+
+        private void CreateRestFinishedPanel(Grid container)
+        {
+            var overlay = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = 760
+            };
+            var title = new TextBlock
+            {
+                FontSize = 30,
+                FontWeight = FontWeights.SemiBold,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap
+            };
+            BindingOperations.SetBinding(title, TextBlock.TextProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("RestFinishedTitle"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+
+            var button = new Project1UIButton
+            {
+                Width = 280,
+                Height = 56,
+                FontSize = 17,
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 16, 0, 0)
+            };
+            if (WindowInstance.TryFindResource("tip_yes") is Style style)
+            {
+                button.Style = style;
+            }
+            button.Command = completeRestCommand;
+            BindingOperations.SetBinding(button, Button.ContentProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("RestFinishedAction"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            BindingOperations.SetBinding(overlay, UIElement.VisibilityProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("RestFinishedVisibility"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+
+            overlay.Children.Add(title);
+            overlay.Children.Add(button);
+            container.Children.Add(overlay);
         }
 
         private Project1UIButton CreateButtonElement(ElementModel element)
@@ -506,6 +618,7 @@ namespace ProjectEye.ViewModels
             //休息结束
             consecutiveSkipCount = 0;
             Init();
+            isCompletingRest = false;
             //播放提示音
             if (config.options.General.Sound)
             {
@@ -522,9 +635,14 @@ namespace ProjectEye.ViewModels
 
         private void Init()
         {
+            restInterruptedByAway = false;
+            restFinishedInterruptedByAway = false;
+            resumingFromAway = false;
             COUNTDOWN = config.options.General.RestTime;
             CountDownVisibility = System.Windows.Visibility.Hidden;
             TakeButtonVisibility = System.Windows.Visibility.Visible;
+            RestFinishedVisibility = System.Windows.Visibility.Hidden;
+            IsThruWindow = config.options.Style.IsThruTipWindow;
         }
 
         private void resetCommand_action(object obj)
@@ -534,11 +652,17 @@ namespace ProjectEye.ViewModels
 
         private void StartRest(bool automatic)
         {
+            restInterruptedByAway = false;
+            restFinishedInterruptedByAway = false;
+            resumingFromAway = false;
+            isCompletingRest = false;
             shouldCountCurrentRest = !automatic || !main.IsUserLeave();
             consecutiveSkipCount = 0;
+            IsThruWindow = config.options.Style.IsThruTipWindow;
             main.StopBusyListener();
             CountDownVisibility = System.Windows.Visibility.Visible;
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
+            RestFinishedVisibility = System.Windows.Visibility.Hidden;
             reset.Start();
             if (config.options.General.Data)
             {
@@ -576,10 +700,52 @@ namespace ProjectEye.ViewModels
                 statistic.Add(StatisticType.SkipCount, 1);
             }
         }
+
+        private void completeRestCommand_action(object obj)
+        {
+            CompleteRest();
+        }
+
+        private void ShowRestFinished()
+        {
+            if (isCompletingRest)
+            {
+                return;
+            }
+            CountDownVisibility = System.Windows.Visibility.Hidden;
+            TakeButtonVisibility = System.Windows.Visibility.Hidden;
+            RestFinishedVisibility = System.Windows.Visibility.Visible;
+            IsThruWindow = false;
+            WindowInstance?.Activate();
+            WindowInstance?.Focus();
+        }
+
+        private void CompleteRest()
+        {
+            if (isCompletingRest)
+            {
+                return;
+            }
+            isCompletingRest = true;
+            WindowManager.Hide("TipWindow");
+            reset.ConfirmRestCompleted();
+        }
+
         private void timeChanged(object sender, int timed)
         {
             COUNTDOWN = timed;
-
+            if (timed != 0)
+            {
+                return;
+            }
+            if (config.options.Behavior.ConfirmBeforeEndingRest)
+            {
+                ShowRestFinished();
+            }
+            else
+            {
+                CompleteRest();
+            }
         }
 
         ///// <summary>
