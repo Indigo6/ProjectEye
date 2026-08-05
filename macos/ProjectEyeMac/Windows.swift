@@ -96,7 +96,7 @@ final class BreakWindowController: NSWindowController {
     let countdownLabel = NSTextField(labelWithString: "")
     let screen: NSScreen
     private let settings: AppSettings
-    private let restFinishedTitle = NSTextField(labelWithString: "休息完成")
+    private let restFinishedTitle: NSTextField
     private let restFinishedButton: ActionButton
     private let confirmRestFinished: () -> Void
 
