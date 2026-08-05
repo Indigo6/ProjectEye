@@ -35,6 +35,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private var pauseUntil: Date?
     private var preAlertSent = false
     private var tomatoWorkCount = 0
+    private var consecutiveSkips = 0
 
     private var settings: AppSettings { settingsStore.settings }
 
@@ -269,14 +270,21 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     @objc private func showBreakPrompt() {
         guard breakWindows.isEmpty else { return }
-        phase = settings.askBeforeRest ? .waitingForRest : .resting
-        remaining = settings.askBeforeRest
-            ? settings.promptTimeoutSeconds
-            : settings.restSeconds
+        let today = statisticsStore.todayRecord()
+        if settings.askBeforeRest {
+            phase = .waitingForRest
+            remaining = settings.promptTimeoutSeconds
+        } else {
+            consecutiveSkips = 0
+            phase = .resting
+            remaining = settings.restSeconds
+        }
         breakWindows = NSScreen.screens.map { screen in
             BreakWindowController(
                 screen: screen,
                 settings: settings,
+                todayCompletedBreaks: today.completedBreaks,
+                todaySkipCount: today.skipCount,
                 beginRest: { [weak self] in self?.beginRest() },
                 skipRest: { [weak self] in self?.skipRest() }
             )
@@ -288,12 +296,26 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func beginRest() {
+        consecutiveSkips = 0
         phase = .resting
         remaining = settings.restSeconds
         updateBreakWindows()
     }
 
     private func skipRest() {
+        if settings.resolvedConsecutiveSkipThreshold > 0,
+           consecutiveSkips + 1 >= settings.resolvedConsecutiveSkipThreshold
+        {
+            let today = statisticsStore.todayRecord()
+            let alert = NSAlert()
+            alert.messageText = "确定要连续跳过吗？"
+            alert.informativeText = "今日已完成休息 \(today.completedBreaks) 次，已跳过 \(today.skipCount) 次。连续跳过可能让护眼提醒失效，仍要跳过吗？"
+            alert.addButton(withTitle: "跳过")
+            alert.addButton(withTitle: "取消")
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        consecutiveSkips += 1
         if settings.statisticsEnabled { statisticsStore.addSkip() }
         closeBreakWindows()
         resetStandardWork()
@@ -302,6 +324,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     private func finishStandardRest() {
         closeBreakWindows()
+        consecutiveSkips = 0
         if settings.statisticsEnabled { statisticsStore.addCompletedBreak() }
         if settings.soundEnabled { soundService.play(path: settings.soundPath) }
         notificationService.notify(
@@ -360,6 +383,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     private func resetCurrentMode(countRestart: Bool) {
         closeBreakWindows()
+        consecutiveSkips = 0
         isPaused = false
         pauseUntil = nil
         if settings.tomatoEnabled {
@@ -498,9 +522,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private func preview(settings: AppSettings) {
         previewWindow?.close()
         guard let screen = NSScreen.main else { return }
+        let today = statisticsStore.todayRecord()
         let controller = BreakWindowController(
             screen: screen,
             settings: settings,
+            todayCompletedBreaks: today.completedBreaks,
+            todaySkipCount: today.skipCount,
             beginRest: { [weak self] in self?.closePreview() },
             skipRest: { [weak self] in self?.closePreview() }
         )
@@ -588,8 +615,15 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             var value = AppSettings.defaults
             value.workMinutes = -1
             value.restSeconds = 99999
+            value.reminderAction = "   "
+            value.consecutiveSkipThreshold = 99
             value.sanitize()
-            guard value.workMinutes == 1, value.restSeconds == 3600 else {
+            guard
+                value.workMinutes == 1,
+                value.restSeconds == 3600,
+                value.reminderAction == nil,
+                value.consecutiveSkipThreshold == 10
+            else {
                 throw SelfTestError.failed("settings sanitizer")
             }
             let testStore = SettingsStore(baseDirectory: temporary)
@@ -602,11 +636,14 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             statistics.addWorking(seconds: 60)
             statistics.addResting(seconds: 20)
             statistics.addSkip()
+            statistics.addCompletedBreak()
             guard
                 let today = statistics.allRecords.first,
                 today.workingSeconds == 60,
                 today.restingSeconds == 20,
-                today.skipCount == 1
+                today.skipCount == 1,
+                today.completedBreaks == 1,
+                statistics.todayRecord().completedBreaks == 1
             else {
                 throw SelfTestError.failed("statistics persistence")
             }

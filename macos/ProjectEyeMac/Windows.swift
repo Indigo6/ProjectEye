@@ -99,6 +99,8 @@ final class BreakWindowController: NSWindowController {
     init(
         screen: NSScreen,
         settings: AppSettings,
+        todayCompletedBreaks: Int,
+        todaySkipCount: Int,
         beginRest: @escaping () -> Void,
         skipRest: @escaping () -> Void
     ) {
@@ -130,13 +132,33 @@ final class BreakWindowController: NSWindowController {
         countdownLabel.textColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
         countdownLabel.alignment = .center
 
+        let action = NSTextField(labelWithString: settings.resolvedReminderAction)
+        action.font = .systemFont(ofSize: 18, weight: .medium)
+        action.textColor = .secondaryLabelColor
+        action.alignment = .center
+        action.maximumNumberOfLines = 3
+        action.lineBreakMode = .byWordWrapping
+
         let hint = NSTextField(wrappingLabelWithString: settings.overlayMessage)
         hint.font = .systemFont(ofSize: 18)
         hint.textColor = .secondaryLabelColor
         hint.alignment = .center
         hint.maximumNumberOfLines = 3
 
-        var views: [NSView] = [title, countdownLabel, hint]
+        let feedback = NSTextField(labelWithString: "")
+        feedback.font = .systemFont(ofSize: 14)
+        feedback.textColor = .tertiaryLabelColor
+        feedback.alignment = .center
+        feedback.maximumNumberOfLines = 2
+        feedback.lineBreakMode = .byWordWrapping
+        if settings.resolvedShowReminderFeedback {
+            feedback.stringValue = "今日已完成 \(todayCompletedBreaks) 次休息，已跳过 \(todaySkipCount) 次"
+        }
+
+        var views: [NSView] = [title, countdownLabel, action, hint]
+        if settings.resolvedShowReminderFeedback {
+            views.append(feedback)
+        }
         if settings.askBeforeRest {
             let restButton = ActionButton(title: "开始休息", handler: beginRest)
             restButton.bezelStyle = .rounded
@@ -166,7 +188,9 @@ final class BreakWindowController: NSWindowController {
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 40),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
             title.widthAnchor.constraint(greaterThanOrEqualToConstant: 520),
+            action.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
             hint.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+            feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
             countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
         ])
         window.contentView = content
@@ -209,6 +233,10 @@ final class PreferencesWindowController: NSWindowController {
     private let processSkip = NSButton(checkboxWithTitle: "启用进程白名单", target: nil, action: nil)
     private let processList = NSTextField()
     private let disableSkip = NSButton(checkboxWithTitle: "禁止跳过休息", target: nil, action: nil)
+    private let showReminderFeedback = NSButton(checkboxWithTitle: "提醒中显示休息动作和今日进度", target: nil, action: nil)
+    private let reminderAction = NSTextField()
+    private let skipThreshold = NSTextField()
+    private let skipThresholdHint = NSTextField(wrappingLabelWithString: "0 关闭确认；1 每次确认；2 从连续第 2 次起确认，最高 10")
     private let askBeforeRest = NSButton(checkboxWithTitle: "开始休息前询问", target: nil, action: nil)
     private let autoStart = NSButton(checkboxWithTitle: "询问超时后自动开始休息", target: nil, action: nil)
     private let promptTimeout = NSTextField()
@@ -278,6 +306,10 @@ final class PreferencesWindowController: NSWindowController {
             single(disableSkip), single(askBeforeRest), single(autoStart),
             row("询问超时（秒）", promptTimeout),
             single(clickThrough),
+            single(showReminderFeedback),
+            row("具体休息动作", reminderAction),
+            row("连续跳过确认阈值（0–10）", skipThreshold),
+            single(skipThresholdHint),
             single(preAlert),
             row("提前通知（秒）", preAlertSeconds),
             single(preAlertSound),
@@ -345,6 +377,7 @@ final class PreferencesWindowController: NSWindowController {
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         let document = NSView()
+        document.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: document.leadingAnchor),
@@ -353,10 +386,18 @@ final class PreferencesWindowController: NSWindowController {
             stack.bottomAnchor.constraint(equalTo: document.bottomAnchor),
             stack.widthAnchor.constraint(greaterThanOrEqualToConstant: 580)
         ])
+
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.drawsBackground = false
         scroll.documentView = document
+
+        // Without these constraints, the document view keeps a zero frame and the tab appears blank.
+        NSLayoutConstraint.activate([
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor)
+        ])
         item.view = scroll
         return item
     }
@@ -396,6 +437,9 @@ final class PreferencesWindowController: NSWindowController {
         set(processSkip, settings.processSkipEnabled)
         processList.stringValue = settings.processAllowlist.joined(separator: ", ")
         set(disableSkip, settings.disableSkip)
+        set(showReminderFeedback, settings.resolvedShowReminderFeedback)
+        reminderAction.stringValue = settings.resolvedReminderAction
+        skipThreshold.integerValue = settings.resolvedConsecutiveSkipThreshold
         set(askBeforeRest, settings.askBeforeRest)
         set(autoStart, settings.autoStartRest)
         promptTimeout.integerValue = settings.promptTimeoutSeconds
@@ -442,6 +486,9 @@ final class PreferencesWindowController: NSWindowController {
         value.processSkipEnabled = bool(processSkip)
         value.processAllowlist = processList.stringValue.components(separatedBy: ",")
         value.disableSkip = bool(disableSkip)
+        value.showReminderFeedback = bool(showReminderFeedback)
+        value.reminderAction = reminderAction.stringValue
+        value.consecutiveSkipThreshold = skipThreshold.integerValue
         value.askBeforeRest = bool(askBeforeRest)
         value.autoStartRest = bool(autoStart)
         value.promptTimeoutSeconds = promptTimeout.integerValue

@@ -29,6 +29,18 @@ namespace ProjectEye.Core.Models.Options
         /// 超时未选择时进入休息状态
         /// </summary>
         public bool IsHandleTimeoutRest { get; set; } = true;
+        /// <summary>
+        /// 提醒中展示的具体休息动作
+        /// </summary>
+        public string RestAction { get; set; } = "眺望远处固定目标，慢慢眨 10 次眼";
+        /// <summary>
+        /// 连续跳过确认阈值，0 表示不确认
+        /// </summary>
+        public int ConsecutiveSkipThreshold { get; set; } = 2;
+        /// <summary>
+        /// 是否在提醒中展示今日进度
+        /// </summary>
+        public bool ShowReminderFeedback { get; set; } = true;
 
     }
 }

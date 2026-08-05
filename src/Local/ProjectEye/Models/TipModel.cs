@@ -237,6 +237,54 @@ namespace ProjectEye.Models
                 OnPropertyChanged();
             }
         }
+        private string TBC_;
+        /// <summary>
+        /// 今日已完成休息次数
+        /// </summary>
+        public string TBC
+        {
+            get
+            {
+                return TBC_;
+            }
+            set
+            {
+                TBC_ = value;
+                OnPropertyChanged();
+            }
+        }
+        private string RAC_;
+        /// <summary>
+        /// 具体休息动作
+        /// </summary>
+        public string RAC
+        {
+            get
+            {
+                return RAC_;
+            }
+            set
+            {
+                RAC_ = value;
+                OnPropertyChanged();
+            }
+        }
+        private string Feedback_;
+        /// <summary>
+        /// 提醒界面底部即时反馈文本
+        /// </summary>
+        public string Feedback
+        {
+            get
+            {
+                return Feedback_;
+            }
+            set
+            {
+                Feedback_ = value;
+                OnPropertyChanged();
+            }
+        }
 
         private AnimationType WindowAnimationType_;
         /// <summary>

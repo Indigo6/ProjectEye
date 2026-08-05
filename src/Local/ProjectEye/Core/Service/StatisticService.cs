@@ -25,7 +25,11 @@ namespace ProjectEye.Core.Service
         /// <summary>
         /// 跳过次数
         /// </summary>
-        SkipCount
+        SkipCount,
+        /// <summary>
+        /// 已完成休息次数
+        /// </summary>
+        CompletedBreaks
     }
     /// <summary>
     /// 统计 Service
@@ -180,6 +184,7 @@ namespace ProjectEye.Core.Service
                             Date = date,
                             ResetTime = 0,
                             SkipCount = 0,
+                            CompletedBreaks = 0,
                             WorkingTime = 0
                         });
                     }
@@ -207,6 +212,9 @@ namespace ProjectEye.Core.Service
                     break;
                 case StatisticType.SkipCount:
                     todayStatistic.SkipCount += (int)value;
+                    break;
+                case StatisticType.CompletedBreaks:
+                    todayStatistic.CompletedBreaks += (int)value;
                     break;
             }
             if (todayStatistic == null ||
@@ -274,6 +282,7 @@ namespace ProjectEye.Core.Service
                 Date = date.Date,
                 ResetTime = 0,
                 SkipCount = 0,
+                CompletedBreaks = 0,
                 WorkingTime = 0
             };
         }
@@ -297,6 +306,7 @@ namespace ProjectEye.Core.Service
                     var item = (from c in db.Statistics where c.Date == todayStatistic.Date select c).FirstOrDefault();
                     item.ResetTime = todayStatistic.ResetTime;
                     item.SkipCount = todayStatistic.SkipCount;
+                    item.CompletedBreaks = todayStatistic.CompletedBreaks;
                     item.WorkingTime = todayStatistic.WorkingTime;
                     db.SaveChanges();
                 }

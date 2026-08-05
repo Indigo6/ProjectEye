@@ -56,6 +56,9 @@ struct AppSettings: Codable, Equatable {
     var overlayOpacity = 0.96
     var overlayTitle = "该让眼睛休息一下了 😎"
     var overlayMessage = "请眺望至少 6 米外的地方"
+    var reminderAction: String?
+    var consecutiveSkipThreshold: Int?
+    var showReminderFeedback: Bool?
     var overlayTextSize = 34.0
     var animationsEnabled = true
     var language = AppLanguage.chinese
@@ -74,6 +77,19 @@ struct AppSettings: Codable, Equatable {
 
     static let defaults = AppSettings()
 
+    var resolvedReminderAction: String {
+        let value = reminderAction?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return value.isEmpty ? "眺望远处固定目标，慢慢眨 10 次眼" : value
+    }
+
+    var resolvedConsecutiveSkipThreshold: Int {
+        consecutiveSkipThreshold ?? 2
+    }
+
+    var resolvedShowReminderFeedback: Bool {
+        showReminderFeedback ?? true
+    }
+
     mutating func sanitize() {
         workMinutes = workMinutes.clamped(to: 1...240)
         restSeconds = restSeconds.clamped(to: 1...3600)
@@ -87,6 +103,12 @@ struct AppSettings: Codable, Equatable {
         tomatoWorkMinutes = tomatoWorkMinutes.clamped(to: 1...180)
         tomatoShortRestMinutes = tomatoShortRestMinutes.clamped(to: 1...60)
         tomatoLongRestMinutes = tomatoLongRestMinutes.clamped(to: 1...120)
+        if let reminderAction, reminderAction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self.reminderAction = nil
+        }
+        if let consecutiveSkipThreshold {
+            self.consecutiveSkipThreshold = consecutiveSkipThreshold.clamped(to: 0...10)
+        }
         processAllowlist = processAllowlist
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
@@ -168,6 +190,14 @@ final class StatisticsStore {
 
     var lastSevenDays: [DailyStatistics] {
         Array(allRecords.prefix(7))
+    }
+
+    func todayRecord() -> DailyStatistics {
+        let key = Self.dateFormatter.string(from: Date())
+        if let record = records.first(where: { $0.date == key }) {
+            return record
+        }
+        return DailyStatistics(date: key)
     }
 
     func addWorking(seconds: Int) { updateToday { $0.workingSeconds += seconds } }

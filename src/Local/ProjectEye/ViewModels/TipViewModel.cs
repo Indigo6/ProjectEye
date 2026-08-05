@@ -41,6 +41,7 @@ namespace ProjectEye.ViewModels
         private readonly KeyboardShortcutsService keyboardShortcuts;
         private readonly PreAlertService preAlert;
         private readonly ThemeService theme;
+        private int consecutiveSkipCount;
 
         public event ViewModelEventHandler ChangedEvent;
 
@@ -157,6 +158,19 @@ namespace ProjectEye.ViewModels
                 TRT = statistic.GetTodayData().ResetTime.ToString();
                 //今日跳过次数
                 TSC = statistic.GetTodayData().SkipCount.ToString();
+                //今日已完成休息次数
+                TBC = statistic.GetTodayData().CompletedBreaks.ToString();
+                //具体休息动作
+                RAC = string.IsNullOrWhiteSpace(config.options.Behavior.RestAction)
+                    ? "眺望远处固定目标，慢慢眨 10 次眼"
+                    : config.options.Behavior.RestAction;
+                //提醒界面即时反馈
+                var feedbackTemplate = Application.Current.TryFindResource("Lang_ReminderFeedback") as string
+                    ?? "今日已完成 {0} 次休息，已跳过 {1} 次";
+                Feedback = string.Format(
+                    feedbackTemplate,
+                    statistic.GetTodayData().CompletedBreaks,
+                    statistic.GetTodayData().SkipCount);
             }
             catch (Exception ex)
             {
@@ -250,8 +264,56 @@ namespace ProjectEye.ViewModels
             }
 
 
+            if (config.options.Behavior.ShowReminderFeedback)
+            {
+                CreateUniversalReminderFeedback(container);
+            }
 
             WindowInstance.Content = container;
+        }
+
+        private void CreateUniversalReminderFeedback(Grid container)
+        {
+            var action = new TextBlock
+            {
+                FontSize = 17,
+                FontWeight = FontWeights.Medium,
+                Foreground = SystemColors.GrayTextBrush,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(40, 0, 40, 46),
+                MaxWidth = 760
+            };
+            BindingOperations.SetBinding(action, TextBlock.TextProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("RAC"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            container.Children.Add(action);
+
+            var feedback = new TextBlock
+            {
+                FontSize = 14,
+                Foreground = SystemColors.GrayTextBrush,
+                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(40, 0, 40, 20),
+                MaxWidth = 760
+            };
+            BindingOperations.SetBinding(feedback, TextBlock.TextProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("Feedback"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            container.Children.Add(feedback);
         }
 
         private Project1UIButton CreateButtonElement(ElementModel element)
@@ -416,11 +478,16 @@ namespace ProjectEye.ViewModels
         private void resetCompleted(object sender, int timed)
         {
             //休息结束
+            consecutiveSkipCount = 0;
             Init();
             //播放提示音
             if (config.options.General.Sound)
             {
                 sound.Play();
+            }
+            if (config.options.General.Data)
+            {
+                statistic.Add(StatisticType.CompletedBreaks, 1);
             }
             //重启计时
             main.ReStart();
@@ -435,6 +502,7 @@ namespace ProjectEye.ViewModels
 
         private void resetCommand_action(object obj)
         {
+            consecutiveSkipCount = 0;
             main.StopBusyListener();
             CountDownVisibility = System.Windows.Visibility.Visible;
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
@@ -446,6 +514,27 @@ namespace ProjectEye.ViewModels
         }
         private void busyCommand_action(object obj)
         {
+            if (config.options.Behavior.ConsecutiveSkipThreshold > 0 &&
+                consecutiveSkipCount + 1 >= config.options.Behavior.ConsecutiveSkipThreshold)
+            {
+                var today = statistic.GetTodayData();
+                var message = string.Format(
+                    Application.Current.TryFindResource("Lang_SkipConfirmationMessage") as string
+                        ?? "今日已完成休息 {0} 次，已跳过 {1} 次。连续跳过可能让护眼提醒失效。",
+                    today.CompletedBreaks,
+                    today.SkipCount);
+                var result = MessageBox.Show(
+                    message,
+                    Application.Current.TryFindResource("Lang_SkipConfirmationTitle") as string
+                        ?? "确定要连续跳过吗？",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+                if (result != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+            }
+            consecutiveSkipCount++;
             main.StopBusyListener();
             main.ReStart();
             WindowManager.Hide("TipWindow");
