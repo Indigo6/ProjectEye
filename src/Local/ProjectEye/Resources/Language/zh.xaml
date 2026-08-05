@@ -62,7 +62,7 @@
     <sys:String x:Key="Lang_Content">内容</sys:String>
     <sys:String x:Key="Lang_Breaktimeisstartingsoon">即将休息</sys:String>
     <sys:String x:Key="Lang_Areyouready">准备好了吗？</sys:String>
-    <sys:String x:Key="Lang_Variablesdescription">变量：{t}休息剩余秒数，{twt}今日用眼总时长，{trt}今日休息总时长，{tsc}今日跳过次数，{tbc}今日完成休息次数，{rac}具体休息动作</sys:String>
+    <sys:String x:Key="Lang_Variablesdescription">变量：{t}休息剩余秒数，{twt}今日用眼总时长，{trt}今日休息总时长，{tsc}今日跳过次数，{tbc}今日完成休息次数，{rac}休息提醒和动作</sys:String>
 
 
     <sys:String x:Key="Lang_Hotkeys">快捷键</sys:String>
@@ -76,9 +76,9 @@
     <sys:String x:Key="Lang_Add">添加</sys:String>
     <sys:String x:Key="Lang_Processname">进程名称</sys:String>
     <sys:String x:Key="Lang_Breakscannotbeskipped">禁止跳过休息</sys:String>
-    <sys:String x:Key="Lang_RestAction">具体休息动作</sys:String>
-    <sys:String x:Key="Lang_DefaultRestAction">眺望远处固定目标，慢慢眨 10 次眼</sys:String>
-    <sys:String x:Key="Lang_ShowReminderFeedback">提醒中显示休息动作和今日进度</sys:String>
+    <sys:String x:Key="Lang_RestAction">休息提醒和动作</sys:String>
+    <sys:String x:Key="Lang_DefaultRestAction">身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！</sys:String>
+    <sys:String x:Key="Lang_ShowReminderFeedback">提醒中显示休息提醒和今日进度</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThreshold">连续跳过确认阈值</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 为关闭；1 为每次都确认；2 为连续第 2 次起确认，最高 10</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdUnit"> 次起确认（0 关闭）</sys:String>

@@ -432,8 +432,12 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func updateBreakWindows() {
-        let text = format(seconds: remaining)
-        breakWindows.forEach { $0.countdownLabel.stringValue = text }
+        breakWindows.forEach { $0.countdownLabel.stringValue = countdownText }
+    }
+
+    private var countdownText: String {
+        let seconds = phase == .waitingForRest ? settings.restSeconds : remaining
+        return format(seconds: seconds)
     }
 
     private func updateStatus() {
@@ -458,7 +462,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 statusLabel.title = "距离休息：\(format(seconds: remaining))"
                 icon = "😎"
             case .waitingForRest:
-                statusLabel.title = "等待开始休息：\(format(seconds: remaining))"
+                statusLabel.title = "等待开始休息：\(countdownText)"
                 icon = "👀"
             case .resting:
                 statusLabel.title = "休息中：\(format(seconds: remaining))"
@@ -476,7 +480,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         tomatoItem.state = settings.tomatoEnabled ? .on : .off
         mainWindow?.update(
             status: statusLabel.title,
-            countdown: format(seconds: remaining),
+            countdown: countdownText,
             paused: isPaused || wasAway || !settings.remindersEnabled,
             tomato: settings.tomatoEnabled
         )
@@ -531,7 +535,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             beginRest: { [weak self] in self?.closePreview() },
             skipRest: { [weak self] in self?.closePreview() }
         )
-        controller.countdownLabel.stringValue = "\(settings.restSeconds)"
+        controller.countdownLabel.stringValue = format(seconds: settings.restSeconds)
         previewWindow = controller
         controller.present(animated: settings.animationsEnabled)
         controller.window?.makeKeyAndOrderFront(nil)
@@ -615,13 +619,13 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             var value = AppSettings.defaults
             value.workMinutes = -1
             value.restSeconds = 99999
-            value.reminderAction = "   "
+            value.reminderText = "   "
             value.consecutiveSkipThreshold = 99
             value.sanitize()
             guard
                 value.workMinutes == 1,
                 value.restSeconds == 3600,
-                value.reminderAction == nil,
+                value.reminderText == AppSettings.defaultReminderText,
                 value.consecutiveSkipThreshold == 10
             else {
                 throw SelfTestError.failed("settings sanitizer")
@@ -631,6 +635,33 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             let reloaded = SettingsStore(baseDirectory: temporary)
             guard reloaded.settings == value else {
                 throw SelfTestError.failed("settings round trip")
+            }
+            let legacyDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("ProjectEye-self-test-legacy-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: legacyDirectory) }
+            try FileManager.default.createDirectory(at: legacyDirectory, withIntermediateDirectories: true)
+            let legacySettings = """
+            {"workMinutes": 25, "restSeconds": 30, "reminderAction": "自定义休息动作", "overlayTitle": "该让眼睛休息一下了 😎", "overlayMessage": "请眺望至少 6 米外的地方"}
+            """.data(using: .utf8)!
+            try legacySettings.write(to: legacyDirectory.appendingPathComponent("settings.json"))
+            let legacyStore = SettingsStore(baseDirectory: legacyDirectory)
+            guard
+                legacyStore.settings.workMinutes == 25,
+                legacyStore.settings.restSeconds == 30,
+                legacyStore.settings.resolvedReminderText == "自定义休息动作"
+            else {
+                throw SelfTestError.failed("legacy reminder migration")
+            }
+            let legacyDefaultSettings = """
+            {"restSeconds": 45, "overlayTitle": "该让眼睛休息一下了 😎", "overlayMessage": "请眺望至少 6 米外的地方"}
+            """.data(using: .utf8)!
+            try legacyDefaultSettings.write(to: legacyDirectory.appendingPathComponent("settings.json"))
+            let legacyDefaultStore = SettingsStore(baseDirectory: legacyDirectory)
+            guard
+                legacyDefaultStore.settings.restSeconds == 45,
+                legacyDefaultStore.settings.resolvedReminderText == AppSettings.defaultReminderText
+            else {
+                throw SelfTestError.failed("legacy default reminder migration")
             }
             let statistics = StatisticsStore(baseDirectory: temporary)
             statistics.addWorking(seconds: 60)

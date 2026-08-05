@@ -160,9 +160,11 @@ namespace ProjectEye.ViewModels
                 TSC = statistic.GetTodayData().SkipCount.ToString();
                 //今日已完成休息次数
                 TBC = statistic.GetTodayData().CompletedBreaks.ToString();
-                //具体休息动作
+                //休息提醒和具体休息动作
+                var defaultRestAction = Application.Current.TryFindResource("Lang_DefaultRestAction") as string
+                    ?? "身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！";
                 RAC = string.IsNullOrWhiteSpace(config.options.Behavior.RestAction)
-                    ? "眺望远处固定目标，慢慢眨 10 次眼"
+                    ? defaultRestAction
                     : config.options.Behavior.RestAction;
                 //提醒界面即时反馈
                 var feedbackTemplate = Application.Current.TryFindResource("Lang_ReminderFeedback") as string
@@ -187,6 +189,17 @@ namespace ProjectEye.ViewModels
                 data = theme.GetCreateDefaultTipWindowUI(config.options.Style.Theme.ThemeName, ScreenName);
 
                 FileHelper.Write(uiFilePath, JsonConvert.SerializeObject(data));
+            }
+            else if (MigrateLegacyTipUI(data, config.options.Style.TipContent))
+            {
+                try
+                {
+                    FileHelper.Write(uiFilePath, JsonConvert.SerializeObject(data));
+                }
+                catch
+                {
+                    // UI 目录只读时仍用迁移后的内存布局渲染。
+                }
             }
             var containerBG = new Border();
             containerBG.Width = Double.NaN;
@@ -266,39 +279,43 @@ namespace ProjectEye.ViewModels
 
             if (config.options.Behavior.ShowReminderFeedback)
             {
-                CreateUniversalReminderFeedback(container);
+                CreateReminderFeedback(container);
             }
 
             WindowInstance.Content = container;
         }
 
-        private void CreateUniversalReminderFeedback(Grid container)
+        private bool MigrateLegacyTipUI(UIDesignModel data, string tipContent)
         {
-            var action = new TextBlock
+            if (data?.Elements == null)
             {
-                FontSize = 17,
-                FontWeight = FontWeights.Medium,
-                Foreground = SystemColors.GrayTextBrush,
-                TextWrapping = TextWrapping.Wrap,
-                TextAlignment = TextAlignment.Center,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(40, 0, 40, 46),
-                MaxWidth = 760
-            };
-            BindingOperations.SetBinding(action, TextBlock.TextProperty, new Binding()
+                return false;
+            }
+            var changed = false;
+            foreach (var element in data.Elements)
             {
-                Source = this,
-                Path = new PropertyPath("RAC"),
-                Mode = BindingMode.OneWay,
-                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
-            });
-            container.Children.Add(action);
+                if (element.Type == Project1.UI.Controls.Enums.DesignItemType.Text &&
+                    (element.Text == "您已持续用眼{t}分钟，休息一会吧！{rac}" ||
+                     element.Text == "您已持续用眼{t}分钟，休息一会吧！请将注意力集中在至少6米远的地方20秒！"))
+                {
+                    element.Text = string.IsNullOrWhiteSpace(tipContent) ? "{rac}" : tipContent;
+                    element.Width = 760;
+                    element.Height = 90;
+                    element.TextAlignment = 1;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
 
+        private void CreateReminderFeedback(Grid container)
+        {
             var feedback = new TextBlock
             {
-                FontSize = 14,
-                Foreground = SystemColors.GrayTextBrush,
+                FontSize = 20,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Project1UIColor.Get(
+                    config.options.Style.Theme.ThemeName == "Dark" ? "#D9D9D9" : "#45435b"),
                 TextWrapping = TextWrapping.Wrap,
                 TextAlignment = TextAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -495,7 +512,7 @@ namespace ProjectEye.ViewModels
 
         private void Init()
         {
-            COUNTDOWN = 20;
+            COUNTDOWN = config.options.General.RestTime;
             CountDownVisibility = System.Windows.Visibility.Hidden;
             TakeButtonVisibility = System.Windows.Visibility.Visible;
         }

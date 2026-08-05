@@ -123,31 +123,20 @@ final class BreakWindowController: NSWindowController {
         let content = NSView(frame: screen.frame)
         content.autoresizingMask = [.width, .height]
 
-        let title = NSTextField(labelWithString: settings.overlayTitle)
-        title.font = .systemFont(ofSize: settings.overlayTextSize, weight: .semibold)
-        title.textColor = .labelColor
-        title.alignment = .center
+        let reminder = NSTextField(wrappingLabelWithString: settings.resolvedReminderText)
+        reminder.font = .systemFont(ofSize: CGFloat(min(settings.overlayTextSize, 26)), weight: .semibold)
+        reminder.textColor = .labelColor
+        reminder.alignment = .center
+        reminder.maximumNumberOfLines = 4
+        reminder.lineBreakMode = .byWordWrapping
 
         countdownLabel.font = .monospacedDigitSystemFont(ofSize: 76, weight: .light)
         countdownLabel.textColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
         countdownLabel.alignment = .center
 
-        let action = NSTextField(labelWithString: settings.resolvedReminderAction)
-        action.font = .systemFont(ofSize: 18, weight: .medium)
-        action.textColor = .secondaryLabelColor
-        action.alignment = .center
-        action.maximumNumberOfLines = 3
-        action.lineBreakMode = .byWordWrapping
-
-        let hint = NSTextField(wrappingLabelWithString: settings.overlayMessage)
-        hint.font = .systemFont(ofSize: 18)
-        hint.textColor = .secondaryLabelColor
-        hint.alignment = .center
-        hint.maximumNumberOfLines = 3
-
         let feedback = NSTextField(labelWithString: "")
-        feedback.font = .systemFont(ofSize: 14)
-        feedback.textColor = .tertiaryLabelColor
+        feedback.font = .systemFont(ofSize: 20, weight: .semibold)
+        feedback.textColor = .labelColor
         feedback.alignment = .center
         feedback.maximumNumberOfLines = 2
         feedback.lineBreakMode = .byWordWrapping
@@ -155,7 +144,7 @@ final class BreakWindowController: NSWindowController {
             feedback.stringValue = "今日已完成 \(todayCompletedBreaks) 次休息，已跳过 \(todaySkipCount) 次"
         }
 
-        var views: [NSView] = [title, countdownLabel, action, hint]
+        var views: [NSView] = [reminder, countdownLabel]
         if settings.resolvedShowReminderFeedback {
             views.append(feedback)
         }
@@ -187,9 +176,7 @@ final class BreakWindowController: NSWindowController {
             stack.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 40),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
-            title.widthAnchor.constraint(greaterThanOrEqualToConstant: 520),
-            action.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
-            hint.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+            reminder.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
             countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
         ])
@@ -233,8 +220,8 @@ final class PreferencesWindowController: NSWindowController {
     private let processSkip = NSButton(checkboxWithTitle: "启用进程白名单", target: nil, action: nil)
     private let processList = NSTextField()
     private let disableSkip = NSButton(checkboxWithTitle: "禁止跳过休息", target: nil, action: nil)
-    private let showReminderFeedback = NSButton(checkboxWithTitle: "提醒中显示休息动作和今日进度", target: nil, action: nil)
-    private let reminderAction = NSTextField()
+    private let showReminderFeedback = NSButton(checkboxWithTitle: "提醒中显示休息提醒和今日进度", target: nil, action: nil)
+    private let reminderText = NSTextField()
     private let skipThreshold = NSTextField()
     private let skipThresholdHint = NSTextField(wrappingLabelWithString: "0 关闭确认；1 每次确认；2 从连续第 2 次起确认，最高 10")
     private let askBeforeRest = NSButton(checkboxWithTitle: "开始休息前询问", target: nil, action: nil)
@@ -254,8 +241,6 @@ final class PreferencesWindowController: NSWindowController {
     private let darkEnd = NSTextField()
     private let accent = NSTextField()
     private let opacity = NSTextField()
-    private let overlayTitle = NSTextField()
-    private let overlayMessage = NSTextField()
     private let textSize = NSTextField()
     private let animations = NSButton(checkboxWithTitle: "启用淡入动画", target: nil, action: nil)
     private let language = NSPopUpButton()
@@ -307,7 +292,7 @@ final class PreferencesWindowController: NSWindowController {
             row("询问超时（秒）", promptTimeout),
             single(clickThrough),
             single(showReminderFeedback),
-            row("具体休息动作", reminderAction),
+            row("休息提醒和动作", reminderText),
             row("连续跳过确认阈值（0–10）", skipThreshold),
             single(skipThresholdHint),
             single(preAlert),
@@ -323,9 +308,7 @@ final class PreferencesWindowController: NSWindowController {
             row("深色结束（0–23 时）", darkEnd),
             row("强调色（#RRGGBB）", accent),
             row("遮罩透明度（0.25–1）", opacity),
-            row("提醒标题", overlayTitle),
-            row("提醒内容", overlayMessage),
-            row("标题字号", textSize),
+            row("提醒字号", textSize),
             single(animations),
             row("语言", language),
             single(ActionButton(title: "预览提醒窗口") { [weak self] in
@@ -438,7 +421,7 @@ final class PreferencesWindowController: NSWindowController {
         processList.stringValue = settings.processAllowlist.joined(separator: ", ")
         set(disableSkip, settings.disableSkip)
         set(showReminderFeedback, settings.resolvedShowReminderFeedback)
-        reminderAction.stringValue = settings.resolvedReminderAction
+        reminderText.stringValue = settings.resolvedReminderText
         skipThreshold.integerValue = settings.resolvedConsecutiveSkipThreshold
         set(askBeforeRest, settings.askBeforeRest)
         set(autoStart, settings.autoStartRest)
@@ -456,8 +439,6 @@ final class PreferencesWindowController: NSWindowController {
         darkEnd.integerValue = settings.darkEndHour
         accent.stringValue = settings.accentHex
         opacity.doubleValue = settings.overlayOpacity
-        overlayTitle.stringValue = settings.overlayTitle
-        overlayMessage.stringValue = settings.overlayMessage
         textSize.doubleValue = settings.overlayTextSize
         set(animations, settings.animationsEnabled)
         language.addItems(withTitles: AppLanguage.allCases.map(\.displayName))
@@ -487,7 +468,7 @@ final class PreferencesWindowController: NSWindowController {
         value.processAllowlist = processList.stringValue.components(separatedBy: ",")
         value.disableSkip = bool(disableSkip)
         value.showReminderFeedback = bool(showReminderFeedback)
-        value.reminderAction = reminderAction.stringValue
+        value.reminderText = reminderText.stringValue
         value.consecutiveSkipThreshold = skipThreshold.integerValue
         value.askBeforeRest = bool(askBeforeRest)
         value.autoStartRest = bool(autoStart)
@@ -504,8 +485,6 @@ final class PreferencesWindowController: NSWindowController {
         value.darkEndHour = darkEnd.integerValue
         value.accentHex = accent.stringValue
         value.overlayOpacity = opacity.doubleValue
-        value.overlayTitle = overlayTitle.stringValue
-        value.overlayMessage = overlayMessage.stringValue
         value.overlayTextSize = textSize.doubleValue
         value.animationsEnabled = bool(animations)
         value.language = AppLanguage.allCases[language.indexOfSelectedItem.clamped(to: 0...(AppLanguage.allCases.count - 1))]

@@ -255,7 +255,7 @@ namespace ProjectEye.Models
         }
         private string RAC_;
         /// <summary>
-        /// 具体休息动作
+        /// 休息提醒和具体休息动作
         /// </summary>
         public string RAC
         {

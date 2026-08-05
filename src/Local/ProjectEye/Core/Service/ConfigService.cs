@@ -55,6 +55,7 @@ namespace ProjectEye.Core.Service
                 CreateDefaultConfig();
             }
             CheckOptions();
+            MigrateLegacyOptions();
             //每次启动都把不提醒重置
             options.General.Noreset = false;
         }
@@ -94,7 +95,7 @@ namespace ProjectEye.Core.Service
 
             options.Style = new StyleModel();
             options.Style.Theme = systemResources.Themes[0];
-            options.Style.TipContent = "您已持续用眼{t}分钟，休息一会吧！{rac}";
+            options.Style.TipContent = "{rac}";
             options.Style.TipWindowAnimation = systemResources.Animations[0];
             options.Style.Language = systemResources.Languages[0];
 
@@ -136,6 +137,20 @@ namespace ProjectEye.Core.Service
                 }
 
                 Debug.WriteLine(string.Format("{0}:{1},", name, value));
+            }
+        }
+
+        private void MigrateLegacyOptions()
+        {
+            if (string.IsNullOrWhiteSpace(options.Behavior.RestAction)
+                || options.Behavior.RestAction == BehaviorModel.LegacyDefaultRestAction)
+            {
+                options.Behavior.RestAction = BehaviorModel.DefaultRestReminder;
+            }
+            if (options.Style.TipContent == "您已持续用眼{t}分钟，休息一会吧！{rac}"
+                || options.Style.TipContent == "您已持续用眼{t}分钟，休息一会吧！请将注意力集中在至少6米远的地方20秒！")
+            {
+                options.Style.TipContent = "{rac}";
             }
         }
 
