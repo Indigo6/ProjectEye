@@ -127,7 +127,7 @@ final class BreakWindowController: NSWindowController {
         window.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(
             settings.overlayOpacity
         )
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.isOpaque = false
         window.ignoresMouseEvents = settings.clickThroughOverlay && !settings.askBeforeRest
 

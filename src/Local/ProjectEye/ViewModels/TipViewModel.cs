@@ -220,7 +220,7 @@ namespace ProjectEye.ViewModels
                 TBC = statistic.GetTodayData().CompletedBreaks.ToString();
                 //休息提醒和具体休息动作
                 var defaultRestAction = Application.Current.TryFindResource("Lang_DefaultRestAction") as string
-                    ?? "身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！";
+                    ?? "身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！";
                 RAC = string.IsNullOrWhiteSpace(config.options.Behavior.RestAction)
                     ? defaultRestAction
                     : config.options.Behavior.RestAction;

@@ -344,7 +344,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func finishStandardRest() {
-        guard !settings.confirmBeforeEndingRest else {
+        if settings.confirmBeforeEndingRest {
             phase = .restFinished
             remaining = 0
             updateBreakWindows()
@@ -485,22 +485,11 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     @objc private func screenParametersDidChange() {
         guard !breakWindows.isEmpty else { return }
-        let screens = NSScreen.screens
-        for controller in breakWindows
-        where !screens.contains(where: { $0.frame == controller.screen.frame })
-        {
-            controller.close()
-        }
-        breakWindows.removeAll { controller in
-            !screens.contains(where: { $0.frame == controller.screen.frame })
-        }
-        for screen in screens
-        where !breakWindows.contains(where: { $0.screen.frame == screen.frame })
-        {
-            let controller = makeBreakWindow(screen: screen)
-            breakWindows.append(controller)
-            controller.present(animated: false)
-        }
+        // NSScreen instances and frames can both change when a display is attached.
+        // Rebuild the set so every current screen gets a fresh overlay window.
+        breakWindows.forEach { $0.close() }
+        breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
+        breakWindows.forEach { $0.present(animated: false) }
         breakWindows.forEach { $0.refreshFrame() }
         updateBreakWindows()
     }

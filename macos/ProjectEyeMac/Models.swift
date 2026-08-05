@@ -23,7 +23,7 @@ enum ThemeMode: String, Codable, CaseIterable {
 }
 
 struct AppSettings: Codable, Equatable {
-    static let defaultReminderText = "身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！"
+    static let defaultReminderText = "身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！"
 
     var workMinutes = 20
     var restSeconds = 20
