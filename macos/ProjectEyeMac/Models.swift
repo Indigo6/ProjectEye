@@ -92,6 +92,8 @@ struct AppSettings: Codable, Equatable {
         case overlayTitle, overlayMessage, reminderAction
     }
 
+    init() {}
+
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         workMinutes = try container.decodeIfPresent(Int.self, forKey: .workMinutes) ?? 20
