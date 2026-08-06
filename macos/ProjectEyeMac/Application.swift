@@ -38,6 +38,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private var tomatoWorkCount = 0
     private var consecutiveSkips = 0
     private var shouldCountCurrentRest = true
+    private var snoozedMinutes = 0
 
     private var settings: AppSettings { settingsStore.settings }
 
@@ -317,10 +318,21 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     private func beginRest(automatic: Bool) {
         consecutiveSkips = 0
+        snoozedMinutes = 0
         phase = .resting
         remaining = settings.restSeconds
         shouldCountCurrentRest = automatic ? userIsPresent : true
         updateBreakWindows()
+    }
+
+    private func snoozeRest() {
+        snoozedMinutes += 1
+        closeBreakWindows()
+        phase = .standardWork
+        remaining = 60
+        preAlertSent = true
+        shouldCountCurrentRest = true
+        updateStatus()
     }
 
     private func skipRest() {
@@ -337,6 +349,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         consecutiveSkips += 1
+        snoozedMinutes = 0
         if settings.statisticsEnabled { statisticsStore.addSkip() }
         closeBreakWindows()
         resetStandardWork()
@@ -378,6 +391,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         remaining = settings.workMinutes * 60
         preAlertSent = false
         shouldCountCurrentRest = true
+        snoozedMinutes = 0
     }
 
     private func finishTomatoWork() {
@@ -478,6 +492,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             beginRest: { [weak self] in self?.beginRest() },
+            snoozeRest: { [weak self] in self?.snoozeRest() },
             skipRest: { [weak self] in self?.skipRest() },
             confirmRestFinished: { [weak self] in self?.confirmRestFinished() }
         )
@@ -495,6 +510,14 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func updateBreakWindows() {
+        let today = statisticsStore.todayRecord()
+        breakWindows.forEach {
+            $0.updateProgress(
+                completedBreaks: today.completedBreaks,
+                skipCount: today.skipCount
+            )
+            $0.updateSnoozeStatus(minutes: snoozedMinutes)
+        }
         if phase == .restFinished {
             breakWindows.forEach { $0.showRestFinished() }
         } else {
@@ -607,6 +630,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
             beginRest: { [weak self] in self?.closePreview() },
+            snoozeRest: { [weak self] in self?.closePreview() },
             skipRest: { [weak self] in self?.closePreview() },
             confirmRestFinished: { [weak self] in self?.closePreview() }
         )

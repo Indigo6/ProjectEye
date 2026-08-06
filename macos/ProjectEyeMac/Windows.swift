@@ -98,6 +98,8 @@ final class BreakWindowController: NSWindowController {
     private let settings: AppSettings
     private let restFinishedTitle: NSTextField
     private let restFinishedButton: ActionButton
+    private let feedbackLabel: NSTextField
+    private let snoozeStatusLabel: NSTextField
     private let confirmRestFinished: () -> Void
 
     init(
@@ -106,6 +108,7 @@ final class BreakWindowController: NSWindowController {
         todayCompletedBreaks: Int,
         todaySkipCount: Int,
         beginRest: @escaping () -> Void,
+        snoozeRest: @escaping () -> Void,
         skipRest: @escaping () -> Void,
         confirmRestFinished: @escaping () -> Void
     ) {
@@ -114,8 +117,12 @@ final class BreakWindowController: NSWindowController {
         self.confirmRestFinished = confirmRestFinished
         let finishedTitle = NSTextField(labelWithString: "休息完成")
         let finishedButton = ActionButton(title: "休息完成，开始下一轮", handler: {})
+        let feedback = NSTextField(labelWithString: "")
+        let snoozeStatus = NSTextField(labelWithString: "")
         restFinishedTitle = finishedTitle
         restFinishedButton = finishedButton
+        feedbackLabel = feedback
+        snoozeStatusLabel = snoozeStatus
         let window = NSWindow(
             contentRect: screen.frame,
             styleMask: [.borderless],
@@ -145,7 +152,6 @@ final class BreakWindowController: NSWindowController {
         countdownLabel.textColor = NSColor(hex: settings.accentHex) ?? .controlAccentColor
         countdownLabel.alignment = .center
 
-        let feedback = NSTextField(labelWithString: "")
         feedback.font = .systemFont(ofSize: 20, weight: .semibold)
         feedback.textColor = .labelColor
         feedback.alignment = .center
@@ -163,7 +169,9 @@ final class BreakWindowController: NSWindowController {
             let restButton = ActionButton(title: "开始休息", handler: beginRest)
             restButton.bezelStyle = .rounded
             restButton.keyEquivalent = "\r"
-            var buttons: [NSView] = [restButton]
+            let snoozeButton = ActionButton(title: "1分钟后", handler: snoozeRest)
+            snoozeButton.bezelStyle = .rounded
+            var buttons: [NSView] = [restButton, snoozeButton]
             if !settings.disableSkip {
                 let skipButton = ActionButton(title: "跳过", handler: skipRest)
                 skipButton.bezelStyle = .rounded
@@ -174,6 +182,11 @@ final class BreakWindowController: NSWindowController {
             row.orientation = .horizontal
             row.spacing = 16
             views.append(row)
+            snoozeStatus.font = .systemFont(ofSize: 14)
+            snoozeStatus.textColor = .secondaryLabelColor
+            snoozeStatus.alignment = .center
+            snoozeStatus.isHidden = true
+            views.append(snoozeStatus)
         }
         views.append(finishedTitle)
         views.append(finishedButton)
@@ -240,6 +253,16 @@ final class BreakWindowController: NSWindowController {
         restFinishedButton.isHidden = false
         window?.ignoresMouseEvents = false
         window?.makeKeyAndOrderFront(nil)
+    }
+
+    func updateProgress(completedBreaks: Int, skipCount: Int) {
+        guard settings.resolvedShowReminderFeedback else { return }
+        feedbackLabel.stringValue = "今日已完成 \(completedBreaks) 次休息，已跳过 \(skipCount) 次"
+    }
+
+    func updateSnoozeStatus(minutes: Int) {
+        snoozeStatusLabel.stringValue = "本次已延后 \(minutes) 分钟"
+        snoozeStatusLabel.isHidden = minutes == 0
     }
 }
 
