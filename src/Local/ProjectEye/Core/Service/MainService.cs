@@ -46,6 +46,7 @@ namespace ProjectEye.Core.Service
         /// 预提醒操作
         /// </summary>
         private PreAlertAction preAlertAction;
+        private bool isSnoozed;
         #region Service
         private readonly ScreenService screen;
         private readonly ConfigService config;
@@ -417,6 +418,8 @@ namespace ProjectEye.Core.Service
             if (!config.options.General.Noreset)
             {
                 Debug.WriteLine("重新启动休息计时");
+                isSnoozed = false;
+                work_timer.Interval = new TimeSpan(0, config.options.General.WarnTime, 0);
                 DoStop();
                 DoStart();
                 OnReStartTimer?.Invoke(this, 0);
@@ -518,8 +521,27 @@ namespace ProjectEye.Core.Service
         #region 用眼到达设定时间 Event
         private void timer_Tick(object sender, EventArgs e)
         {
+            if (isSnoozed)
+            {
+                isSnoozed = false;
+                work_timer.Interval = new TimeSpan(0, config.options.General.WarnTime, 0);
+            }
             ShowTipWindow();
             OnReset?.Invoke(this, 0);
+        }
+
+        /// <summary>
+        /// 延后本次休息提醒，不计入跳过次数。
+        /// </summary>
+        public void SnoozeRest(int minutes = 1)
+        {
+            StopBusyListener();
+            WindowManager.Hide("TipWindow");
+            work_timer.Stop();
+            isSnoozed = true;
+            work_timer.Interval = TimeSpan.FromMinutes(minutes);
+            workTimerStopwatch.Restart();
+            work_timer.Start();
         }
         #endregion
 

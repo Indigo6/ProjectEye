@@ -10,6 +10,7 @@ namespace ProjectEye.Core.Models.Options
     public class BehaviorModel
     {
         public const string DefaultRestReminder = "身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！";
+        public const string PreviousDefaultRestReminder = "身体健康比工作重要哦～请起身活动活动，同时眺望远处休息休息眼睛吧！";
         public const string LegacyDefaultRestAction = "眺望远处固定目标，慢慢眨 10 次眼";
 
         /// <summary>

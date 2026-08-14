@@ -76,6 +76,8 @@
     <sys:String x:Key="Lang_Breakscannotbeskipped">Breaks can not be skipped</sys:String>
     <sys:String x:Key="Lang_RestAction">Rest reminder and action</sys:String>
     <sys:String x:Key="Lang_DefaultRestAction">Health matters more than work. Stand up, move around, and look into the distance to rest your eyes.</sys:String>
+    <sys:String x:Key="Lang_SnoozeOneMinute">In 1 minute</sys:String>
+    <sys:String x:Key="Lang_SnoozeStatus">Postponed {0} minute(s) this time</sys:String>
     <sys:String x:Key="Lang_ShowReminderFeedback">Show rest reminder and today's progress in reminder</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThreshold">Consecutive skip confirmation</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThresholdHint">0 disables confirmation; 1 confirms every skip; 2 confirms from the second consecutive skip (up to 10)</sys:String>

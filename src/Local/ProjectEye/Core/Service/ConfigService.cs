@@ -143,7 +143,8 @@ namespace ProjectEye.Core.Service
         private void MigrateLegacyOptions()
         {
             if (string.IsNullOrWhiteSpace(options.Behavior.RestAction)
-                || options.Behavior.RestAction == BehaviorModel.LegacyDefaultRestAction)
+                || options.Behavior.RestAction == BehaviorModel.LegacyDefaultRestAction
+                || options.Behavior.RestAction == BehaviorModel.PreviousDefaultRestReminder)
             {
                 options.Behavior.RestAction = BehaviorModel.DefaultRestReminder;
             }

@@ -328,6 +328,23 @@ namespace ProjectEye.Models
             }
         }
 
+        private string SnoozeStatus_;
+        /// <summary>
+        /// 本轮休息提醒累计延后时间。
+        /// </summary>
+        public string SnoozeStatus
+        {
+            get
+            {
+                return SnoozeStatus_;
+            }
+            set
+            {
+                SnoozeStatus_ = value;
+                OnPropertyChanged();
+            }
+        }
+
         private AnimationType WindowAnimationType_;
         /// <summary>
         /// 窗口动画类型
