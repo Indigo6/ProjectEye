@@ -250,6 +250,15 @@ namespace ProjectEye.ViewModels
         private void CreateUI()
         {
             var container = new Grid();
+            var reminderLayer = new Grid();
+            BindingOperations.SetBinding(reminderLayer, UIElement.VisibilityProperty, new Binding()
+            {
+                Source = this,
+                Path = new PropertyPath("ReminderVisibility"),
+                Mode = BindingMode.OneWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            container.Children.Add(reminderLayer);
             string uiFilePath = $"UI\\{config.options.Style.Theme.ThemeName}_{ScreenName}.json";
             var data = JsonConvert.DeserializeObject<UIDesignModel>(FileHelper.Read(uiFilePath));
             if (data == null)
@@ -275,7 +284,7 @@ namespace ProjectEye.ViewModels
             containerBG.SetValue(Grid.ZIndexProperty, -1);
             containerBG.Background = data.ContainerAttr.Background;
             containerBG.Opacity = data.ContainerAttr.Opacity;
-            container.Children.Add(containerBG);
+            reminderLayer.Children.Add(containerBG);
             foreach (var element in data.Elements)
             {
                 var ttf = new TranslateTransform()
@@ -288,12 +297,12 @@ namespace ProjectEye.ViewModels
                     case Project1.UI.Controls.Enums.DesignItemType.Text:
                         var textElement = CreateTextElemenet(element);
                         textElement.RenderTransform = ttf;
-                        container.Children.Add(textElement);
+                        reminderLayer.Children.Add(textElement);
                         break;
                     case Project1.UI.Controls.Enums.DesignItemType.Button:
                         var buttonElement = CreateButtonElement(element);
                         buttonElement.RenderTransform = ttf;
-                        container.Children.Add(buttonElement);
+                        reminderLayer.Children.Add(buttonElement);
                         break;
                     case Project1.UI.Controls.Enums.DesignItemType.Image:
                         var imageElement = new Image();
@@ -339,7 +348,7 @@ namespace ProjectEye.ViewModels
                         //    imageElement.Source = BitmapImager.Load("pack://application:,,,/Project1.UI;component/Assets/Images/sunglasses.png");
                         //    //imageElement.Source = new BitmapImage(new Uri("pack://application:,,,/Project1.UI;component/Assets/Images/sunglasses.png", UriKind.RelativeOrAbsolute));
                         //}
-                        container.Children.Add(imageElement);
+                        reminderLayer.Children.Add(imageElement);
                         break;
                 }
             }
@@ -347,9 +356,9 @@ namespace ProjectEye.ViewModels
 
             if (config.options.Behavior.ShowReminderFeedback)
             {
-                CreateReminderFeedback(container);
+                CreateReminderFeedback(reminderLayer);
             }
-            CreateSnoozePanel(container);
+            CreateSnoozePanel(reminderLayer);
             CreateRestFinishedPanel(container);
 
             WindowInstance.Content = container;
@@ -698,6 +707,7 @@ namespace ProjectEye.ViewModels
             CountDownVisibility = System.Windows.Visibility.Hidden;
             TakeButtonVisibility = System.Windows.Visibility.Visible;
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
+            ReminderVisibility = System.Windows.Visibility.Visible;
             IsThruWindow = config.options.Style.IsThruTipWindow;
         }
 
@@ -720,6 +730,7 @@ namespace ProjectEye.ViewModels
             CountDownVisibility = System.Windows.Visibility.Visible;
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
+            ReminderVisibility = System.Windows.Visibility.Visible;
             reset.Start();
             if (config.options.General.Data)
             {
@@ -788,6 +799,7 @@ namespace ProjectEye.ViewModels
             CountDownVisibility = System.Windows.Visibility.Hidden;
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
             RestFinishedVisibility = System.Windows.Visibility.Visible;
+            ReminderVisibility = System.Windows.Visibility.Hidden;
             IsThruWindow = false;
             WindowInstance?.Activate();
             WindowInstance?.Focus();
@@ -859,14 +871,6 @@ namespace ProjectEye.ViewModels
                     return;
                 }
             }
-            //禁用跳过休息
-            if (config.options.Behavior.IsDisabledSkip)
-            {
-                //进入休息
-                StartRest(true);
-                return;
-            }
-
         }
 
         public void OnChanged()

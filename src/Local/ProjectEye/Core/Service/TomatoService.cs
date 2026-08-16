@@ -32,6 +32,21 @@ namespace ProjectEye.Core.Service
 
         private Project1UIToast worktoast;
         private Stopwatch timerWatcher;
+
+        public double GetCountdownSeconds()
+        {
+            var timer = restTimer != null && restTimer.IsEnabled ? restTimer : workTimer;
+            if (timer == null)
+            {
+                return 0;
+            }
+            return Math.Max(0, timer.Interval.TotalSeconds - timerWatcher.Elapsed.TotalSeconds);
+        }
+
+        public bool IsResting()
+        {
+            return restTimer != null && restTimer.IsEnabled;
+        }
         public TomatoService(
             ConfigService config,
             BackgroundWorkerService backgroundWorker,

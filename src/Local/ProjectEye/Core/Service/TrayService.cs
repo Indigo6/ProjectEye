@@ -130,6 +130,9 @@ namespace ProjectEye.Core.Service
 
             noresetTimer = new DispatcherTimer();
 
+            WindowManager.CreateWindowInScreen("MainWindow");
+            WindowManager.Show("MainWindow");
+
         }
         #endregion
 
@@ -264,6 +267,11 @@ namespace ProjectEye.Core.Service
                 //激活主窗口，用于处理关闭托盘菜单
                 App.Current.MainWindow.Activate();
 
+            }
+            else if (e.Button == System.Windows.Forms.MouseButtons.Left && !backgroundWorker.IsBusy)
+            {
+                WindowManager.GetCreateWindow("MainWindow", false);
+                WindowManager.Show("MainWindow");
             }
         }
 

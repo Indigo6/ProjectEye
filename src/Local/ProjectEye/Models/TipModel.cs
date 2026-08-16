@@ -91,6 +91,20 @@ namespace ProjectEye.Models
             }
         }
 
+        private Visibility ReminderVisibility_ = Visibility.Visible;
+        /// <summary>
+        /// 提醒和休息倒计时图层可视状态。
+        /// </summary>
+        public Visibility ReminderVisibility
+        {
+            get { return ReminderVisibility_; }
+            set
+            {
+                ReminderVisibility_ = value;
+                OnPropertyChanged("ReminderVisibility");
+            }
+        }
+
         private string RestFinishedTitle_;
         /// <summary>
         /// 休息完成标题
