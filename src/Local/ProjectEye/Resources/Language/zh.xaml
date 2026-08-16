@@ -7,6 +7,7 @@
     <sys:String x:Key="Lang_MainPaused">已暂停</sys:String>
     <sys:String x:Key="Lang_MainPauseResume">暂停/继续</sys:String>
     <sys:String x:Key="Lang_MainRestNow">立即休息</sys:String>
+    <sys:String x:Key="Lang_MainSkipRest">暂时不</sys:String>
     <sys:String x:Key="Lang_Suspendnow">暂不提醒</sys:String>
     <sys:String x:Key="Lang_Onehours">1小时</sys:String>
     <sys:String x:Key="Lang_Twohours">2小时</sys:String>

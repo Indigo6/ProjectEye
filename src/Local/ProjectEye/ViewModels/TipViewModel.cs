@@ -250,6 +250,7 @@ namespace ProjectEye.ViewModels
         private void CreateUI()
         {
             var container = new Grid();
+            var backgroundLayer = new Grid();
             var reminderLayer = new Grid();
             BindingOperations.SetBinding(reminderLayer, UIElement.VisibilityProperty, new Binding()
             {
@@ -258,6 +259,7 @@ namespace ProjectEye.ViewModels
                 Mode = BindingMode.OneWay,
                 UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
             });
+            container.Children.Add(backgroundLayer);
             container.Children.Add(reminderLayer);
             string uiFilePath = $"UI\\{config.options.Style.Theme.ThemeName}_{ScreenName}.json";
             var data = JsonConvert.DeserializeObject<UIDesignModel>(FileHelper.Read(uiFilePath));
@@ -284,7 +286,7 @@ namespace ProjectEye.ViewModels
             containerBG.SetValue(Grid.ZIndexProperty, -1);
             containerBG.Background = data.ContainerAttr.Background;
             containerBG.Opacity = data.ContainerAttr.Opacity;
-            reminderLayer.Children.Add(containerBG);
+            backgroundLayer.Children.Add(containerBG);
             foreach (var element in data.Elements)
             {
                 var ttf = new TranslateTransform()
@@ -300,6 +302,10 @@ namespace ProjectEye.ViewModels
                         reminderLayer.Children.Add(textElement);
                         break;
                     case Project1.UI.Controls.Enums.DesignItemType.Button:
+                        if (element.Command == "rest" || element.Command == "break")
+                        {
+                            break;
+                        }
                         var buttonElement = CreateButtonElement(element);
                         buttonElement.RenderTransform = ttf;
                         reminderLayer.Children.Add(buttonElement);
@@ -348,7 +354,7 @@ namespace ProjectEye.ViewModels
                         //    imageElement.Source = BitmapImager.Load("pack://application:,,,/Project1.UI;component/Assets/Images/sunglasses.png");
                         //    //imageElement.Source = new BitmapImage(new Uri("pack://application:,,,/Project1.UI;component/Assets/Images/sunglasses.png", UriKind.RelativeOrAbsolute));
                         //}
-                        reminderLayer.Children.Add(imageElement);
+                        backgroundLayer.Children.Add(imageElement);
                         break;
                 }
             }
@@ -358,7 +364,7 @@ namespace ProjectEye.ViewModels
             {
                 CreateReminderFeedback(reminderLayer);
             }
-            CreateSnoozePanel(reminderLayer);
+            CreateActionPanel(reminderLayer);
             CreateRestFinishedPanel(container);
 
             WindowInstance.Content = container;
@@ -470,9 +476,24 @@ namespace ProjectEye.ViewModels
             container.Children.Add(overlay);
         }
 
-        private void CreateSnoozePanel(Grid container)
+        private void CreateActionPanel(Grid container)
         {
-            var button = new Project1UIButton
+            var restButton = new Project1UIButton
+            {
+                Width = 110,
+                Height = 45,
+                FontSize = 14,
+                Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Content = Application.Current.TryFindResource("Lang_Startthebreak") as string
+                    ?? "好的",
+                Command = resetCommand
+            };
+            if (WindowInstance.TryFindResource("tip_yes") is Style restStyle)
+            {
+                restButton.Style = restStyle;
+            }
+            var snoozeButton = new Project1UIButton
             {
                 Width = 110,
                 Height = 45,
@@ -485,7 +506,35 @@ namespace ProjectEye.ViewModels
             };
             if (WindowInstance.TryFindResource("basic") is Style style)
             {
-                button.Style = style;
+                snoozeButton.Style = style;
+            }
+            var actions = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            actions.Children.Add(restButton);
+            snoozeButton.Margin = new Thickness(10, 0, 0, 0);
+            actions.Children.Add(snoozeButton);
+            if (!config.options.Behavior.IsDisabledSkip)
+            {
+                var skipButton = new Project1UIButton
+                {
+                    Width = 110,
+                    Height = 45,
+                    FontSize = 14,
+                    Cursor = Cursors.Hand,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Content = Application.Current.TryFindResource("Lang_MainSkipRest") as string
+                        ?? "暂时不",
+                    Command = busyCommand,
+                    Margin = new Thickness(10, 0, 0, 0)
+                };
+                if (WindowInstance.TryFindResource("basic") is Style skipStyle)
+                {
+                    skipButton.Style = skipStyle;
+                }
+                actions.Children.Add(skipButton);
             }
             var status = new TextBlock
             {
@@ -505,7 +554,7 @@ namespace ProjectEye.ViewModels
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, 62)
+                Margin = new Thickness(20, 0, 20, 64)
             };
             BindingOperations.SetBinding(panel, UIElement.VisibilityProperty, new Binding()
             {
@@ -514,7 +563,7 @@ namespace ProjectEye.ViewModels
                 Mode = BindingMode.OneWay,
                 UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
             });
-            panel.Children.Add(button);
+            panel.Children.Add(actions);
             panel.Children.Add(status);
             container.Children.Add(panel);
         }
@@ -676,6 +725,10 @@ namespace ProjectEye.ViewModels
         private void config_Changed(object sender, EventArgs e)
         {
             LoadConfig();
+            if (WindowInstance != null)
+            {
+                CreateUI();
+            }
         }
 
         private void resetCompleted(object sender, int timed)
