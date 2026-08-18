@@ -2,6 +2,9 @@
 
 一个基于 `20-20-20` 规则的用眼休息提醒软件（Windows / macOS），帮助你保持健康的工作状态，追踪每天的用眼情况。
 
+[![Build installers](https://github.com/Indigo6/ProjectEye/actions/workflows/build-installers.yml/badge.svg)](https://github.com/Indigo6/ProjectEye/actions/workflows/build-installers.yml)
+[![Latest release](https://img.shields.io/github/v/release/Indigo6/ProjectEye?display_name=tag)](https://github.com/Indigo6/ProjectEye/releases/latest)
+
 你可以设定好提醒间隔时间（默认20分钟）和休息时间（默认20秒），当程序启动后开始计时，每到达一次提醒间隔时间，就会弹出一个覆盖全屏幕的窗口提示该休息了。默认情况下你可以选择 `跳过` 或 `开始休息` ，选择 `跳过` 窗口将关闭并重新开始计时，选择 `开始休息` 程序会以从设定的休息时间（秒）开始倒计时，此时你应该将视线离开屏幕眺望远方至少6米远处放松双眼，当倒计时结束程序会播放提示音通知你。
 
 <p align="center">
@@ -26,14 +29,16 @@
 
 *部分功能需要自行在选项中开启才生效。*
 
+Windows 客户端基于 .NET Framework / WPF；macOS 客户端是独立的原生 AppKit 菜单栏应用。两端覆盖核心提醒、番茄时钟、统计与常用设置，但界面和个别高级功能并非完全一致。
+
 ## 下载安装
 
-你可以在这里 [Releases](https://github.com/Planshit/ProjectEye/releases) 下载所有发布版本编译好的EXE文件压缩包，一般是ProjectEye.zip，解压后直接双击ProjectEye.exe即可运行，无需安装。
+请从本仓库的 [Releases](https://github.com/Indigo6/ProjectEye/releases) 下载对应平台的最新版本：
 
-本仓库的 GitHub Actions 同时生成：
+- `ProjectEye-windows-x64.zip`：Windows x86_64 便携包，解压后运行 `ProjectEye.exe`；
+- `ProjectEye-macos-arm64.dmg`：macOS Apple Silicon（M 系列芯片）磁盘映像。
 
-- `ProjectEye-windows-x64.zip`：Windows x86_64 便携包；
-- `ProjectEye-macos-arm64.dmg`：适用于 Apple Silicon（M 系列芯片）的 macOS 磁盘映像。
+每次 push 或 pull request 都会在 [GitHub Actions](https://github.com/Indigo6/ProjectEye/actions/workflows/build-installers.yml) 中生成临时构建产物；推送 `v*` 标签（例如 `v1.5.0`）后，构建成功的 Windows 与 macOS 包会自动上传到同名 GitHub Release，无需手动下载再上传。
 
 macOS 版本是原生菜单栏应用，支持：
 
@@ -44,13 +49,13 @@ macOS 版本是原生菜单栏应用，支持：
 - 主题、自动深色模式、提醒文案/颜色/透明度/字号设计和实时预览；
 - 登录启动、通知、设置持久化及 GitHub Release 更新检查。
 
-当前产物使用临时签名，首次运行时需在 Finder 中右键应用并选择“打开”；正式分发需要配置 Apple Developer ID 签名和公证。全局快捷键若被系统拦截，需要在“系统设置 → 隐私与安全性 → 输入监控”中授权。
+当前 macOS 产物使用临时签名，首次运行时需在 Finder 中右键应用并选择“打开”；正式分发需要配置 Apple Developer ID 签名和公证。全局快捷键若被系统拦截，需要在“系统设置 → 隐私与安全性 → 输入监控”中授权。如果系统提示应用仍在运行，可先在“活动监视器”中退出 ProjectEye，或执行 `pkill -x ProjectEye`，再替换 `/Applications/Project Eye.app`。
 
 成功启动后你将在右下角的状态栏中看到 😎 图标，右键显示菜单，双击启动或关闭番茄时钟模式。
 
 ## 运行环境
 
-OS: Windows 7/10/11；macOS 12+（Apple Silicon）
+OS: Windows 7/10/11（x86_64）；macOS 12+（Apple Silicon）
 
 Windows Runtime: [.NET Framework 4.5+](https://dotnet.microsoft.com/download/dotnet-framework)
 
