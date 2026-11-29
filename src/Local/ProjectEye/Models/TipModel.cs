@@ -329,6 +329,12 @@ namespace ProjectEye.Models
         }
 
         private string SnoozeStatus_;
+        private string WorkStatus_;
+        public string WorkStatus
+        {
+            get { return WorkStatus_; }
+            set { WorkStatus_ = value; OnPropertyChanged(); }
+        }
         /// <summary>
         /// 本轮休息提醒累计延后时间。
         /// </summary>

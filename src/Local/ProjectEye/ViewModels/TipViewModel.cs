@@ -176,6 +176,14 @@ namespace ProjectEye.ViewModels
                 return;
             }
             UpdateVariable();
+            var known = main.KnownWorkTime;
+            var unknown = main.UnconfirmedTime;
+            var lastRest = main.LastConfirmedRest.HasValue
+                ? main.LastConfirmedRest.Value.ToString("g")
+                : (Application.Current.TryFindResource("Lang_NoRestRecord") as string ?? "尚无记录");
+            WorkStatus = string.Format(Application.Current.TryFindResource("Lang_WorkStatus") as string
+                ?? "上次休息：{0}；已记录工作 {1} 小时 {2} 分钟；未确认 {3} 小时 {4} 分钟",
+                lastRest, (int)known.TotalHours, known.Minutes, (int)unknown.TotalHours, unknown.Minutes);
             if (!config.options.Style.IsThruTipWindow)
             {
                 WindowInstance.Focus();
@@ -463,21 +471,26 @@ namespace ProjectEye.ViewModels
 
         private void CreateSnoozePanel(Grid container)
         {
-            var button = new Project1UIButton
+            var buttons = new StackPanel
             {
-                Width = 110,
-                Height = 45,
-                FontSize = 14,
-                Cursor = Cursors.Hand,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Content = Application.Current.TryFindResource("Lang_SnoozeOneMinute") as string
-                    ?? "1分钟后",
-                Command = snoozeRestCommand
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center
             };
-            if (WindowInstance.TryFindResource("basic") is Style style)
+            foreach (int minutes in new[] { 1, 5, 15, 30 })
             {
-                button.Style = style;
+                var button = new Project1UIButton
+                {
+                    Width = 88, Height = 40, FontSize = 13,
+                    Margin = new Thickness(4, 0, 4, 0), Cursor = Cursors.Hand,
+                    Content = string.Format(Application.Current.TryFindResource("Lang_SnoozeMinutes") as string ?? "{0}分钟后", minutes),
+                    Command = snoozeRestCommand, CommandParameter = minutes
+                };
+                if (WindowInstance.TryFindResource("basic") is Style style) button.Style = style;
+                buttons.Children.Add(button);
             }
+            var work = new TextBlock { FontSize = 14, TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8) };
+            BindingOperations.SetBinding(work, TextBlock.TextProperty, new Binding("WorkStatus") { Source = this });
             var status = new TextBlock
             {
                 FontSize = 14,
@@ -505,7 +518,8 @@ namespace ProjectEye.ViewModels
                 Mode = BindingMode.OneWay,
                 UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
             });
-            panel.Children.Add(button);
+            panel.Children.Add(work);
+            panel.Children.Add(buttons);
             panel.Children.Add(status);
             container.Children.Add(panel);
         }
@@ -721,6 +735,7 @@ namespace ProjectEye.ViewModels
             TakeButtonVisibility = System.Windows.Visibility.Hidden;
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
             reset.Start();
+            main.BeginRest();
             if (config.options.General.Data)
             {
                 statistic.Add(StatisticType.ResetTime, config.options.General.RestTime);
@@ -766,11 +781,12 @@ namespace ProjectEye.ViewModels
 
         private void snoozeRestCommand_action(object obj)
         {
-            snoozedMinutes++;
+            int minutes = obj is int ? (int)obj : 15;
+            snoozedMinutes += minutes;
             var template = Application.Current.TryFindResource("Lang_SnoozeStatus") as string
                 ?? "本次已延后 {0} 分钟";
             SnoozeStatus = string.Format(template, snoozedMinutes);
-            main.SnoozeRest(1);
+            main.SnoozeRest(minutes);
         }
 
         private void ResetSnooze()
@@ -800,6 +816,7 @@ namespace ProjectEye.ViewModels
                 return;
             }
             isCompletingRest = true;
+            main.ConfirmRest();
             WindowManager.Hide("TipWindow");
             reset.ConfirmRestCompleted();
         }
