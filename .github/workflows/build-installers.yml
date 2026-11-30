@@ -61,3 +61,36 @@ jobs:
           name: ProjectEye-macos-arm64
           path: dist/ProjectEye-macos-arm64.dmg
           if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - windows-x64
+      - macos-arm64
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: ProjectEye-windows-x64
+          path: release-assets
+
+      - name: Download macOS package
+        uses: actions/download-artifact@v4
+        with:
+          name: ProjectEye-macos-arm64
+          path: release-assets
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "${{ github.ref_name }}"
+          release-assets/ProjectEye-windows-x64.zip
+          release-assets/ProjectEye-macos-arm64.dmg
+          --repo "${{ github.repository }}"
+          --title "Project Eye ${{ github.ref_name }}"
+          --generate-notes

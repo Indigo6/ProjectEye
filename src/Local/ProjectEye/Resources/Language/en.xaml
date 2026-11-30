@@ -3,6 +3,11 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
     <sys:String x:Key="Lang_Statistics">Statistics</sys:String>
     <sys:String x:Key="Lang_Settings">Settings</sys:String>
+    <sys:String x:Key="Lang_MainRunning">Running</sys:String>
+    <sys:String x:Key="Lang_MainPaused">Paused</sys:String>
+    <sys:String x:Key="Lang_MainPauseResume">Pause/Resume</sys:String>
+    <sys:String x:Key="Lang_MainRestNow">Rest now</sys:String>
+    <sys:String x:Key="Lang_MainSkipRest">Not now</sys:String>
     <sys:String x:Key="Lang_Suspendnow">Suspend now</sys:String>
     <sys:String x:Key="Lang_Onehours">1h</sys:String>
     <sys:String x:Key="Lang_Twohours">2h</sys:String>
@@ -41,7 +46,7 @@
     <sys:String x:Key="Lang_Dark">Dark</sys:String>
     <sys:String x:Key="Lang_Switchtodarkthemeautomatically">Switch to dark theme automatically</sys:String>
     <sys:String x:Key="Lang_Specifythetime">Specify the time</sys:String>
-    <sys:String x:Key="Lang_Showbuttonsinfullscreennotification">Show buttons in fullscreen notification</sys:String>
+    <sys:String x:Key="Lang_Showbuttonsinfullscreennotification">Ask before starting a break</sys:String>
     <sys:String x:Key="Lang_Enablemousepassthroughduringfullscreennotification">Enable mouse passthrough during fullscreen notification</sys:String>
     <sys:String x:Key="Lang_Enableanimation">Enable animation</sys:String>
     <sys:String x:Key="Lang_Fullscreennotificationanimation">Fullscreen notification animation</sys:String>

@@ -294,6 +294,35 @@ namespace ProjectEye.Core.Service
         {
             return work_timer.IsEnabled && !config.options.General.Noreset;
         }
+
+        /// <summary>
+        /// 继续已暂停的提醒计时，不重置当前进度。
+        /// </summary>
+        public void Resume()
+        {
+            if (config.options.General.Noreset || config.options.General.IsTomatoMode)
+            {
+                return;
+            }
+            work_timer.Start();
+            workTimerStopwatch.Start();
+            leave_timer.Start();
+            if (config.options.General.Data)
+            {
+                statistic.ResetStatisticTime();
+                useeye_timer.Start();
+            }
+            OnStart?.Invoke(this, 0);
+        }
+
+        /// <summary>
+        /// 立即显示休息选择界面。
+        /// </summary>
+        public void ShowRestPrompt()
+        {
+            StopBusyListener();
+            WindowManager.Show("TipWindow");
+        }
         #endregion
 
         #region 到达统计时间

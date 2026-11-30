@@ -1,0 +1,39 @@
+<ui:Project1UIWindow x:Class="ProjectEye.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Project1.UI.Controls;assembly=Project1.UI"
+        Title="Project Eye" Width="560" Height="420"
+        MinWidth="480" MinHeight="360" WindowStartupLocation="CenterScreen">
+    <Grid Margin="30">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="😎  Project Eye" FontSize="28" FontWeight="SemiBold"
+                   HorizontalAlignment="Center"/>
+        <TextBlock Grid.Row="1" Text="{Binding Mode}" Margin="0,16,0,0"
+                   Opacity="0.65" FontSize="15" HorizontalAlignment="Center"/>
+        <StackPanel Grid.Row="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding Countdown}" FontSize="64" FontWeight="Light"
+                       FontFamily="Consolas" Foreground="{DynamicResource ThemeBrush}"
+                       HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding Status}" Margin="0,10,0,0" FontSize="15"
+                       Opacity="0.65" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center">
+            <ui:Project1UIButton Content="{DynamicResource Lang_MainPauseResume}"
+                                 Command="{Binding togglePauseCommand}" MinWidth="110" Margin="5"/>
+            <ui:Project1UIButton Content="{DynamicResource Lang_MainRestNow}"
+                                 Command="{Binding restNowCommand}" MinWidth="110" Margin="5"/>
+        </StackPanel>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,0">
+            <ui:Project1UIButton Content="{DynamicResource Lang_Statistics}"
+                                 Command="{Binding showStatisticsCommand}" MinWidth="110" Margin="5"/>
+            <ui:Project1UIButton Content="{DynamicResource Lang_Settings}"
+                                 Command="{Binding showOptionsCommand}" MinWidth="110" Margin="5"/>
+        </StackPanel>
+    </Grid>
+</ui:Project1UIWindow>
