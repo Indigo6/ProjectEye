@@ -161,7 +161,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 exit(1)
             }
             guard let self else { exit(1) }
-            for testPhase: TimerPhase in [.waitingForRest, .resting, .restFinished] {
+            for testPhase in [TimerPhase.waitingForRest, .resting, .restFinished] {
                 self.phase = testPhase
                 self.pause(for: 900)
                 self.pauseUntil = Date().addingTimeInterval(-1)
