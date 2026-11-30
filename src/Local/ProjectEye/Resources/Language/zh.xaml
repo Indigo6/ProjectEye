@@ -10,6 +10,9 @@
     <sys:String x:Key="Lang_MainSkipRest">暂时不</sys:String>
     <sys:String x:Key="Lang_Suspendnow">暂不提醒</sys:String>
     <sys:String x:Key="Lang_Onehours">1小时</sys:String>
+    <sys:String x:Key="Lang_FifteenMinutes">15分钟（自动恢复）</sys:String>
+    <sys:String x:Key="Lang_ThirtyMinutes">30分钟（自动恢复）</sys:String>
+    <sys:String x:Key="Lang_MarkRest">我刚休息过，重新计时</sys:String>
     <sys:String x:Key="Lang_Twohours">2小时</sys:String>
     <sys:String x:Key="Lang_Suspenduntilnextstartup">直到下次启动</sys:String>
     <sys:String x:Key="Lang_Disabled">禁用</sys:String>
@@ -84,6 +87,9 @@
     <sys:String x:Key="Lang_RestAction">休息提醒和动作</sys:String>
     <sys:String x:Key="Lang_DefaultRestAction">身体健康比工作重要哦～起身活动活动，眺望远处休息休息眼睛吧！</sys:String>
     <sys:String x:Key="Lang_SnoozeOneMinute">1分钟后</sys:String>
+    <sys:String x:Key="Lang_SnoozeMinutes">{0}分钟后</sys:String>
+    <sys:String x:Key="Lang_WorkStatus">上次休息：{0}；已记录工作 {1} 小时 {2} 分钟；未确认 {3} 小时 {4} 分钟</sys:String>
+    <sys:String x:Key="Lang_NoRestRecord">尚无记录</sys:String>
     <sys:String x:Key="Lang_SnoozeStatus">本次已延后 {0} 分钟</sys:String>
     <sys:String x:Key="Lang_ShowReminderFeedback">提醒中显示休息提醒和今日进度</sys:String>
     <sys:String x:Key="Lang_ConfirmBeforeEndingRest">休息结束后先确认再开始下一轮</sys:String>

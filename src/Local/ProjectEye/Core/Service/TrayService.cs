@@ -31,6 +31,8 @@ namespace ProjectEye.Core.Service
         private MenuItem menuItem_Quit;
 
         private MenuItem menuItem_NoReset_OneHour;
+        private MenuItem menuItem_NoReset_FifteenMinutes;
+        private MenuItem menuItem_NoReset_ThirtyMinutes;
         private MenuItem menuItem_NoReset_TwoHour;
         private MenuItem menuItem_NoReset_Forver;
         private MenuItem menuItem_NoReset_Off;
@@ -196,13 +198,15 @@ namespace ProjectEye.Core.Service
 
         private void MenuItem_NoReset_TwoHour_Click(object sender, RoutedEventArgs e)
         {
-            OnNoResetAction(sender, 2);
+            OnNoResetAction(sender, 120);
         }
 
         private void MenuItem_NoReset_OneHour_Click(object sender, RoutedEventArgs e)
         {
-            OnNoResetAction(sender, 1);
+            OnNoResetAction(sender, 60);
         }
+        private void MenuItem_NoReset_FifteenMinutes_Click(object sender, RoutedEventArgs e) { OnNoResetAction(sender, 15); }
+        private void MenuItem_NoReset_ThirtyMinutes_Click(object sender, RoutedEventArgs e) { OnNoResetAction(sender, 30); }
         private void menuItem_Statistic_Click(object sender, EventArgs e)
         {
             WindowManager.CreateWindowInScreen("StatisticWindow");
@@ -322,6 +326,11 @@ namespace ProjectEye.Core.Service
             menuItem_NoReset = new MenuItem();
             menuItem_NoReset.Header = Application.Current.Resources["Lang_Suspendnow"];
 
+            menuItem_NoReset_FifteenMinutes = new MenuItem { Header = Application.Current.Resources["Lang_FifteenMinutes"] };
+            menuItem_NoReset_FifteenMinutes.Click += MenuItem_NoReset_FifteenMinutes_Click;
+            menuItem_NoReset_ThirtyMinutes = new MenuItem { Header = Application.Current.Resources["Lang_ThirtyMinutes"] };
+            menuItem_NoReset_ThirtyMinutes.Click += MenuItem_NoReset_ThirtyMinutes_Click;
+
             menuItem_NoReset_OneHour = new MenuItem();
             menuItem_NoReset_OneHour.Header = Application.Current.Resources["Lang_Onehours"];
             menuItem_NoReset_OneHour.Click += MenuItem_NoReset_OneHour_Click;
@@ -336,6 +345,8 @@ namespace ProjectEye.Core.Service
             menuItem_NoReset_Off.IsChecked = true;
             menuItem_NoReset_Off.Click += MenuItem_NoReset_Off_Click;
 
+            menuItem_NoReset.Items.Add(menuItem_NoReset_FifteenMinutes);
+            menuItem_NoReset.Items.Add(menuItem_NoReset_ThirtyMinutes);
             menuItem_NoReset.Items.Add(menuItem_NoReset_OneHour);
             menuItem_NoReset.Items.Add(menuItem_NoReset_TwoHour);
             menuItem_NoReset.Items.Add(menuItem_NoReset_Forver);
@@ -355,6 +366,9 @@ namespace ProjectEye.Core.Service
             contextMenu.Items.Add(menuItem_Options);
             contextMenu.Items.Add(new Separator());
             contextMenu.Items.Add(menuItem_NoReset);
+            var markRest = new MenuItem { Header = Application.Current.Resources["Lang_MarkRest"] };
+            markRest.Click += (sender, args) => { mainService.MarkRestNow(); };
+            contextMenu.Items.Add(markRest);
             //contextMenu.Items.Add(menuItem_Sound);
             contextMenu.Items.Add(new Separator());
             contextMenu.Items.Add(menuItem_Quit);
@@ -385,18 +399,20 @@ namespace ProjectEye.Core.Service
         /// <summary>
         /// 设置不提醒操作
         /// </summary>
-        /// <param name="hour">-1时关闭；0打开；大于0则在到达设定的值（小时）后重新启动</param>
-        private void SetNoReset(int hour)
+        /// <param name="minutes">-1时关闭；0打开；大于0则在到达设定的值（分钟）后重新启动</param>
+        private void SetNoReset(int minutes)
         {
             config.options.General.Noreset = true;
             menuItem_NoReset_OneHour.IsChecked = false;
+            menuItem_NoReset_FifteenMinutes.IsChecked = false;
+            menuItem_NoReset_ThirtyMinutes.IsChecked = false;
             menuItem_NoReset_TwoHour.IsChecked = false;
             menuItem_NoReset_Forver.IsChecked = false;
             menuItem_NoReset_Off.IsChecked = false;
             menuItem_NoReset.IsChecked = true;
             noresetTimer.Stop();
             UpdateIcon("dizzy");
-            if (hour == -1)
+            if (minutes == -1)
             {
                 //关闭
                 config.options.General.Noreset = false;
@@ -405,7 +421,7 @@ namespace ProjectEye.Core.Service
                 UpdateIcon("sunglasses");
 
             }
-            else if (hour == 0)
+            else if (minutes == 0)
             {
                 //直到下次启动
                 menuItem_NoReset.IsChecked = true;
@@ -417,22 +433,23 @@ namespace ProjectEye.Core.Service
                 menuItem_NoReset.IsChecked = true;
                 mainService.Pause(false);
 
-                noresetTimer.Interval = new TimeSpan(hour, 0, 0);
-                noresetTimer.Tick += (e, c) =>
-                {
-                    SetNoReset(-1);
-                    menuItem_NoReset_Off.IsChecked = true;
-                    noresetTimer.Stop();
-                };
+                noresetTimer.Interval = TimeSpan.FromMinutes(minutes);
+                noresetTimer.Tick -= NoResetTimer_Tick;
+                noresetTimer.Tick += NoResetTimer_Tick;
                 noresetTimer.Start();
             }
         }
-        private void OnNoResetAction(object sender, int hour)
+        private void NoResetTimer_Tick(object sender, EventArgs e)
+        {
+            SetNoReset(-1);
+            menuItem_NoReset_Off.IsChecked = true;
+        }
+        private void OnNoResetAction(object sender, int minutes)
         {
             var item = sender as MenuItem;
             if (!item.IsChecked)
             {
-                SetNoReset(hour);
+                SetNoReset(minutes);
                 item.IsChecked = true;
             }
         }

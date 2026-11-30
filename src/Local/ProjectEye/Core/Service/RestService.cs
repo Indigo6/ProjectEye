@@ -32,6 +32,7 @@ namespace ProjectEye.Core.Service
         {
             this.config = config;
             this.main = main;
+            main.OnRestMarked += (sender, args) => Abort();
             //初始化计时器
             timer = new DispatcherTimer();
             timer.Tick += new EventHandler(timer_Tick);
@@ -40,6 +41,8 @@ namespace ProjectEye.Core.Service
         }
 
 
+
+        internal bool IsRunning { get { return timer.IsEnabled; } }
 
         public void Init()
         {

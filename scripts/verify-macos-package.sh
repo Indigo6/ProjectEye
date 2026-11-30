@@ -44,6 +44,8 @@ fi
 codesign --verify --deep --strict "$installed_app"
 file "$installed_app/Contents/MacOS/ProjectEye" | grep -q "arm64"
 
+"$installed_app/Contents/MacOS/ProjectEye" --self-test
+
 ui_result="$install_root/ui-result"
 open -n -W \
   --env PROJECT_EYE_UI_TEST=1 \

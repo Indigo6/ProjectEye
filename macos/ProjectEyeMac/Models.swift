@@ -290,6 +290,74 @@ final class SettingsStore {
     }
 }
 
+struct WorkHistoryState: Codable {
+    var knownSeconds = 0
+    var unconfirmedSeconds = 0
+    var unconfirmedSince: Date?
+    var lastConfirmedRest: Date?
+    var lastCheckpoint: Date?
+}
+
+final class WorkHistoryStore {
+    private var state: WorkHistoryState
+    private let fileURL: URL
+    private var unsavedSeconds = 0
+
+    init(baseDirectory: URL? = nil) {
+        let root = baseDirectory ?? FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first!.appendingPathComponent("ProjectEye", isDirectory: true)
+        fileURL = root.appendingPathComponent("work-history.json")
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        state = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode(WorkHistoryState.self, from: $0) }
+            ?? WorkHistoryState()
+        if state.unconfirmedSince == nil {
+            state.unconfirmedSince = state.lastCheckpoint
+        }
+    }
+
+    var knownSeconds: Int { state.knownSeconds }
+    var unconfirmedSeconds: Int {
+        state.unconfirmedSeconds + max(0, Int(Date().timeIntervalSince(state.unconfirmedSince ?? Date())))
+    }
+    var lastConfirmedRest: Date? { state.lastConfirmedRest }
+
+    func tickWork() {
+        state.knownSeconds += 1
+    }
+
+    func checkpoint() {
+        unsavedSeconds += 1
+        if unsavedSeconds >= 30 { save() }
+    }
+
+    func beginUnconfirmed() {
+        guard state.unconfirmedSince == nil else { return }
+        state.unconfirmedSince = Date()
+        save()
+    }
+
+    func endUnconfirmed() {
+        guard let start = state.unconfirmedSince else { return }
+        state.unconfirmedSeconds += max(0, Int(Date().timeIntervalSince(start)))
+        state.unconfirmedSince = nil
+        save()
+    }
+
+    func confirmRest() {
+        state = WorkHistoryState(lastConfirmedRest: Date())
+        save()
+    }
+
+    func save() {
+        unsavedSeconds = 0
+        state.lastCheckpoint = Date()
+        if let data = try? JSONEncoder().encode(state) {
+            try? data.write(to: fileURL, options: .atomic)
+        }
+    }
+}
+
 struct DailyStatistics: Codable, Equatable {
     var date: String
     var workingSeconds = 0

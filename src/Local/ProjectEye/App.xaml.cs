@@ -72,6 +72,45 @@ namespace ProjectEye
                 //初始化所有服务
                 serviceCollection.Initialize();
                 OnServiceInitialized?.Invoke();
+                if (Array.IndexOf(e.Args, "--self-test") >= 0)
+                    Dispatcher.BeginInvoke(new Action(RunSelfTest));
+            }
+        }
+
+        private void RunSelfTest()
+        {
+            var resultPath = Environment.GetEnvironmentVariable("PROJECT_EYE_TEST_RESULT");
+            try
+            {
+                var main = (MainService)serviceCollection.GetInstance(typeof(MainService).FullName);
+                var rest = (RestService)serviceCollection.GetInstance(typeof(RestService).FullName);
+                var config = (ConfigService)serviceCollection.GetInstance(typeof(ConfigService).FullName);
+                if (main.UnconfirmedTime < TimeSpan.FromMinutes(59))
+                    throw new Exception("Unclean exit gap was not recovered");
+                int completed = 0;
+                rest.RestCompleted += (sender, seconds) => completed++;
+                WindowManager.Show("TipWindow");
+                var windows = WindowManager.GetWindows("TipWindow");
+                if (windows.Length == 0) throw new Exception("No reminder windows created");
+                var viewModel = (ProjectEye.ViewModels.TipViewModel)windows[0].DataContext;
+                viewModel.resetCommand.Execute(null);
+                if (!rest.IsRunning) throw new Exception("Rest did not start");
+                main.MarkRestNow();
+                foreach (var window in windows)
+                    if (window.IsVisible) throw new Exception("Mark rest left an overlay visible");
+                if (rest.IsRunning || completed != 0 || !main.IsWorkTimerRun() || !main.LastConfirmedRest.HasValue)
+                    throw new Exception("Mark rest failed to stop rest and restart work");
+                config.options.General.Noreset = true;
+                main.Pause();
+                main.MarkRestNow();
+                if (main.IsWorkTimerRun()) throw new Exception("Mark rest unexpectedly resumed paused reminders");
+                System.IO.File.WriteAllText(resultPath, "passed");
+                Shutdown(0);
+            }
+            catch (Exception error)
+            {
+                if (!string.IsNullOrEmpty(resultPath)) System.IO.File.WriteAllText(resultPath, error.ToString());
+                Shutdown(1);
             }
         }
 

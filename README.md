@@ -49,7 +49,18 @@ macOS 版本是原生菜单栏应用，支持：
 - 主题、自动深色模式、提醒文案/颜色/透明度/字号设计和实时预览；
 - 登录启动、通知、设置持久化及 GitHub Release 更新检查。
 
-当前 macOS 产物使用临时签名，首次运行时需在 Finder 中右键应用并选择“打开”；正式分发需要配置 Apple Developer ID 签名和公证。全局快捷键若被系统拦截，需要在“系统设置 → 隐私与安全性 → 输入监控”中授权。如果系统提示应用仍在运行，可先在“活动监视器”中退出 ProjectEye，或执行 `pkill -x ProjectEye`，再替换 `/Applications/Project Eye.app`。
+macOS 构建在配置 Apple 凭据后会自动使用 Developer ID 签名、提交 Apple 公证，并为应用和 DMG 附加公证票据。未配置凭据时仍生成临时签名包，Actions 摘要会明确标注；首次打开被拦截时，在“系统设置 → 隐私与安全性 → 仍要打开”中放行可信构建。
+
+仓库 Actions Secrets 的签名配置：
+
+- `MACOS_CERTIFICATE_P12_BASE64`：Developer ID Application 证书及私钥导出的 `.p12` 的 Base64；
+- `MACOS_CERTIFICATE_PASSWORD`：`.p12` 导出密码；
+- `MACOS_SIGNING_IDENTITY`：完整的 `Developer ID Application: 姓名 (TEAMID)`；
+- `APPLE_ID`、`APPLE_TEAM_ID`、`APPLE_APP_SPECIFIC_PASSWORD`：Apple 账号、团队 ID 与 App 专用密码。
+
+全部不配置时使用临时签名；只配置一部分或签名/公证失败时，构建失败，避免误发为已公证包。
+
+全局快捷键若被系统拦截，需要在“系统设置 → 隐私与安全性 → 输入监控”中授权。如果系统提示应用仍在运行，可先在“活动监视器”中退出 ProjectEye，或执行 `pkill -x ProjectEye`，再替换 `/Applications/Project Eye.app`。
 
 成功启动后你将在右下角的状态栏中看到 😎 图标，右键显示菜单，双击启动或关闭番茄时钟模式。
 

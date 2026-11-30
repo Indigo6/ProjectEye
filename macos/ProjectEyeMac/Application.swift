@@ -13,6 +13,7 @@ private enum TimerPhase {
 final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     private let settingsStore = SettingsStore()
     private let statisticsStore = StatisticsStore()
+    private let workHistory = WorkHistoryStore()
     private let soundService = AppSoundService()
     private let notificationService = NotificationService()
     private let shortcutMonitor = ShortcutMonitor()
@@ -55,6 +56,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         applyAppearance()
         configureMainWindow()
         resetCurrentMode(countRestart: false)
+        workHistory.endUnconfirmed()
         tickTimer = Timer.scheduledTimer(
             timeInterval: 1,
             target: self,
@@ -75,6 +77,8 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        workHistory.beginUnconfirmed()
+        workHistory.save()
         tickTimer?.invalidate()
         shortcutMonitor.stop()
     }
@@ -112,8 +116,11 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
         pauseItem = menuItem("暂停/继续", #selector(togglePause), key: "p")
         menu.addItem(pauseItem)
+        menu.addItem(menuItem("暂停 15 分钟", #selector(pauseFifteenMinutes)))
+        menu.addItem(menuItem("暂停 30 分钟", #selector(pauseThirtyMinutes)))
         menu.addItem(menuItem("暂停 1 小时", #selector(pauseOneHour)))
         menu.addItem(menuItem("暂停 2 小时", #selector(pauseTwoHours)))
+        menu.addItem(menuItem("我刚休息过，重新计时", #selector(markRestNow)))
         menu.addItem(menuItem("立即休息", #selector(showBreakPrompt), key: "r"))
 
         tomatoItem = menuItem("切换番茄时钟", #selector(toggleTomatoMode), key: "t")
@@ -153,6 +160,19 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 fputs("Project Eye main window is not visible\n", stderr)
                 exit(1)
             }
+            guard let self else { exit(1) }
+            for testPhase: TimerPhase in [.waitingForRest, .resting, .restFinished] {
+                self.phase = testPhase
+                self.pause(for: 900)
+                self.pauseUntil = Date().addingTimeInterval(-1)
+                self.handleScheduledResume()
+                guard self.breakWindows.count == NSScreen.screens.count,
+                      !self.breakWindows.isEmpty else {
+                    fputs("Project Eye failed to restore break windows after pause\n", stderr)
+                    exit(1)
+                }
+                self.closeBreakWindows()
+            }
             if let resultPath {
                 try? "visible\n".write(toFile: resultPath, atomically: true, encoding: .utf8)
             }
@@ -179,8 +199,14 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     @objc private func tick() {
+        workHistory.checkpoint()
         handleScheduledResume()
         handleAwayState()
+        if isPaused || wasAway || !settings.remindersEnabled {
+            workHistory.beginUnconfirmed()
+        } else {
+            workHistory.endUnconfirmed()
+        }
         guard !isPaused, !wasAway, settings.remindersEnabled else {
             updateStatus()
             return
@@ -188,6 +214,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
         switch phase {
         case .standardWork:
+            workHistory.tickWork()
             if settings.statisticsEnabled { statisticsStore.addWorking(seconds: 1) }
             sendPreAlertIfNeeded()
             remaining -= 1
@@ -203,6 +230,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         case .restFinished:
             break
         case .tomatoWork:
+            workHistory.tickWork()
             if settings.statisticsEnabled { statisticsStore.addWorking(seconds: 1) }
             remaining -= 1
             if remaining <= 0 { finishTomatoWork() }
@@ -218,6 +246,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         if let pauseUntil, Date() >= pauseUntil {
             self.pauseUntil = nil
             isPaused = false
+            restoreBreakWindowsIfNeeded()
         }
     }
 
@@ -233,6 +262,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 shouldCountCurrentRest = false
                 closeBreakWindows()
             } else {
+                guard !isPaused else { return }
                 switch phase {
                 case .resting, .restFinished:
                     if breakWindows.isEmpty {
@@ -293,7 +323,6 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     @objc private func showBreakPrompt() {
         guard breakWindows.isEmpty else { return }
-        let today = statisticsStore.todayRecord()
         if settings.askBeforeRest {
             shouldCountCurrentRest = false
             phase = .waitingForRest
@@ -325,11 +354,11 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         updateBreakWindows()
     }
 
-    private func snoozeRest() {
-        snoozedMinutes += 1
+    private func snoozeRest(minutes: Int) {
+        snoozedMinutes += minutes
         closeBreakWindows()
         phase = .standardWork
-        remaining = 60
+        remaining = minutes * 60
         preAlertSent = true
         shouldCountCurrentRest = true
         updateStatus()
@@ -372,6 +401,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     }
 
     private func completeStandardRest() {
+        workHistory.confirmRest()
         closeBreakWindows()
         consecutiveSkips = 0
         if settings.statisticsEnabled, shouldCountCurrentRest, userIsPresent {
@@ -455,16 +485,52 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
     @objc private func togglePause() {
         isPaused.toggle()
         pauseUntil = nil
+        if isPaused {
+            workHistory.beginUnconfirmed()
+        } else {
+            workHistory.endUnconfirmed()
+            restoreBreakWindowsIfNeeded()
+        }
         updateStatus()
     }
 
+    private func restoreBreakWindowsIfNeeded() {
+        guard !isPaused, !wasAway, settings.remindersEnabled, breakWindows.isEmpty else { return }
+        switch phase {
+        case .waitingForRest, .resting, .restFinished:
+            breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
+            updateBreakWindows()
+            breakWindows.forEach { $0.present(animated: settings.animationsEnabled) }
+            breakWindows.forEach { $0.window?.orderFrontRegardless() }
+            breakWindows.first?.window?.makeKeyAndOrderFront(nil)
+        default:
+            break
+        }
+    }
+
+    @objc private func pauseFifteenMinutes() { pause(for: 900) }
+    @objc private func pauseThirtyMinutes() { pause(for: 1800) }
     @objc private func pauseOneHour() { pause(for: 3600) }
     @objc private func pauseTwoHours() { pause(for: 7200) }
 
     private func pause(for seconds: TimeInterval) {
         isPaused = true
         pauseUntil = Date().addingTimeInterval(seconds)
+        workHistory.beginUnconfirmed()
         closeBreakWindows()
+        updateStatus()
+    }
+
+    @objc private func markRestNow() {
+        closeBreakWindows()
+        workHistory.confirmRest()
+        if isPaused || wasAway || !settings.remindersEnabled { workHistory.beginUnconfirmed() }
+        if settings.tomatoEnabled {
+            phase = .tomatoWork
+            remaining = settings.tomatoWorkMinutes * 60
+        } else {
+            resetStandardWork()
+        }
         updateStatus()
     }
 
@@ -491,8 +557,9 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             settings: settings,
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
+            workSummary: workSummary,
             beginRest: { [weak self] in self?.beginRest() },
-            snoozeRest: { [weak self] in self?.snoozeRest() },
+            snoozeRest: { [weak self] minutes in self?.snoozeRest(minutes: minutes) },
             skipRest: { [weak self] in self?.skipRest() },
             confirmRestFinished: { [weak self] in self?.confirmRestFinished() }
         )
@@ -517,6 +584,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 skipCount: today.skipCount
             )
             $0.updateSnoozeStatus(minutes: snoozedMinutes)
+            $0.updateWorkSummary(workSummary)
         }
         if phase == .restFinished {
             breakWindows.forEach { $0.showRestFinished() }
@@ -527,6 +595,15 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
 
     private var userIsPresent: Bool {
         SystemActivity.idleSeconds < Double(settings.idleThresholdSeconds)
+    }
+
+    private var workSummary: String {
+        let known = workHistory.knownSeconds / 60
+        let unknown = workHistory.unconfirmedSeconds / 60
+        let last = workHistory.lastConfirmedRest.map {
+            DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short)
+        } ?? "尚无记录"
+        return "上次休息：\(last)；已记录工作 \(known / 60) 小时 \(known % 60) 分钟；未确认 \(unknown / 60) 小时 \(unknown % 60) 分钟"
     }
 
     private var countdownText: String {
@@ -629,8 +706,9 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             settings: settings,
             todayCompletedBreaks: today.completedBreaks,
             todaySkipCount: today.skipCount,
+            workSummary: workSummary,
             beginRest: { [weak self] in self?.closePreview() },
-            snoozeRest: { [weak self] in self?.closePreview() },
+            snoozeRest: { [weak self] _ in self?.closePreview() },
             skipRest: { [weak self] in self?.closePreview() },
             confirmRestFinished: { [weak self] in self?.closePreview() }
         )
@@ -763,6 +841,28 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 throw SelfTestError.failed("legacy default reminder migration")
             }
             let statistics = StatisticsStore(baseDirectory: temporary)
+            let history = WorkHistoryStore(baseDirectory: temporary)
+            history.tickWork()
+            history.beginUnconfirmed()
+            history.endUnconfirmed()
+            let historyReloaded = WorkHistoryStore(baseDirectory: temporary)
+            guard historyReloaded.knownSeconds == 1 else {
+                throw SelfTestError.failed("work history round trip")
+            }
+            historyReloaded.confirmRest()
+            guard historyReloaded.knownSeconds == 0,
+                  historyReloaded.unconfirmedSeconds == 0,
+                  historyReloaded.lastConfirmedRest != nil else {
+                throw SelfTestError.failed("work history rest reset")
+            }
+            let crashState = WorkHistoryState(knownSeconds: 120,
+                lastCheckpoint: Date().addingTimeInterval(-3600))
+            try JSONEncoder().encode(crashState).write(to: temporary.appendingPathComponent("work-history.json"))
+            let recovered = WorkHistoryStore(baseDirectory: temporary)
+            recovered.endUnconfirmed()
+            guard recovered.knownSeconds == 120, recovered.unconfirmedSeconds >= 3600 else {
+                throw SelfTestError.failed("unclean exit gap recovery")
+            }
             statistics.addWorking(seconds: 60)
             statistics.addResting(seconds: 20)
             statistics.addSkip()

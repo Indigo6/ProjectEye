@@ -10,6 +10,9 @@
     <sys:String x:Key="Lang_MainSkipRest">Not now</sys:String>
     <sys:String x:Key="Lang_Suspendnow">Suspend now</sys:String>
     <sys:String x:Key="Lang_Onehours">1h</sys:String>
+    <sys:String x:Key="Lang_FifteenMinutes">15 minutes (auto resume)</sys:String>
+    <sys:String x:Key="Lang_ThirtyMinutes">30 minutes (auto resume)</sys:String>
+    <sys:String x:Key="Lang_MarkRest">I just rested; restart timer</sys:String>
     <sys:String x:Key="Lang_Twohours">2h</sys:String>
     <sys:String x:Key="Lang_Suspenduntilnextstartup">Suspend until next startup</sys:String>
     <sys:String x:Key="Lang_Disabled">Disabled</sys:String>
@@ -82,6 +85,9 @@
     <sys:String x:Key="Lang_RestAction">Rest reminder and action</sys:String>
     <sys:String x:Key="Lang_DefaultRestAction">Health matters more than work. Stand up, move around, and look into the distance to rest your eyes.</sys:String>
     <sys:String x:Key="Lang_SnoozeOneMinute">In 1 minute</sys:String>
+    <sys:String x:Key="Lang_SnoozeMinutes">In {0} minutes</sys:String>
+    <sys:String x:Key="Lang_WorkStatus">Last rest: {0}; recorded work: {1}h {2}m; unconfirmed: {3}h {4}m</sys:String>
+    <sys:String x:Key="Lang_NoRestRecord">No record yet</sys:String>
     <sys:String x:Key="Lang_SnoozeStatus">Postponed {0} minute(s) this time</sys:String>
     <sys:String x:Key="Lang_ShowReminderFeedback">Show rest reminder and today's progress in reminder</sys:String>
     <sys:String x:Key="Lang_ConsecutiveSkipThreshold">Consecutive skip confirmation</sys:String>
