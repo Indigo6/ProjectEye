@@ -316,6 +316,12 @@ final class WorkHistoryStore {
         }
     }
 
+    // 30 minutes of recorded work corresponds to 90 seconds of rest.
+    static func restSeconds(for knownSeconds: Int, minimum: Int) -> Int {
+        let proportional = Int(min(Double(Int32.max), ceil(Double(max(0, knownSeconds)) / 20)))
+        return max(max(1, minimum), proportional)
+    }
+
     var knownSeconds: Int { state.knownSeconds }
     var unconfirmedSeconds: Int {
         state.unconfirmedSeconds + max(0, Int(Date().timeIntervalSince(state.unconfirmedSince ?? Date())))

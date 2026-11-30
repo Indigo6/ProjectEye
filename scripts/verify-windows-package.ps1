@@ -7,7 +7,7 @@ try {
     $Data = Join-Path $Temporary "Data"
     New-Item -ItemType Directory -Force $Data | Out-Null
     # Simulate a crash with the most recent checkpoint one hour ago.
-    @([TimeSpan]::FromMinutes(2).Ticks.ToString(), "0", "", "", [DateTime]::UtcNow.AddHours(-1).ToString("o")) |
+    @([TimeSpan]::FromMinutes(30).Ticks.ToString(), "0", "", "", [DateTime]::UtcNow.AddHours(-1).ToString("o")) |
         Set-Content (Join-Path $Data "work-state.txt")
     $env:PROJECT_EYE_TEST_RESULT = Join-Path $Temporary "test-result.txt"
     $Process = Start-Process (Join-Path $Temporary "ProjectEye.exe") -ArgumentList "--self-test" -WorkingDirectory $Temporary -PassThru

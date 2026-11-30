@@ -184,7 +184,9 @@ namespace ProjectEye.ViewModels
                 : (Application.Current.TryFindResource("Lang_NoRestRecord") as string ?? "尚无记录");
             WorkStatus = string.Format(Application.Current.TryFindResource("Lang_WorkStatus") as string
                 ?? "上次休息：{0}；已记录工作 {1} 小时 {2} 分钟；未确认 {3} 小时 {4} 分钟",
-                lastRest, (int)known.TotalHours, known.Minutes, (int)unknown.TotalHours, unknown.Minutes);
+                lastRest, (int)known.TotalHours, known.Minutes, (int)unknown.TotalHours, unknown.Minutes)
+                + string.Format(Application.Current.TryFindResource("Lang_RecommendedRest") as string
+                    ?? "；本次建议休息 {0} 秒", main.RecommendedRestSeconds);
             if (!config.options.Style.IsThruTipWindow)
             {
                 WindowInstance.Focus();
@@ -210,7 +212,7 @@ namespace ProjectEye.ViewModels
         {
             try
             {
-                COUNTDOWN = config.options.General.RestTime;
+                COUNTDOWN = main.RecommendedRestSeconds;
                 //提醒间隔变量
                 T = config.options.General.WarnTime.ToString();
                 //当前时间
@@ -760,7 +762,7 @@ namespace ProjectEye.ViewModels
             restInterruptedByAway = false;
             restFinishedInterruptedByAway = false;
             resumingFromAway = false;
-            COUNTDOWN = config.options.General.RestTime;
+            COUNTDOWN = main.RecommendedRestSeconds;
             CountDownVisibility = System.Windows.Visibility.Hidden;
             TakeButtonVisibility = System.Windows.Visibility.Visible;
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
@@ -789,10 +791,11 @@ namespace ProjectEye.ViewModels
             RestFinishedVisibility = System.Windows.Visibility.Hidden;
             ReminderVisibility = System.Windows.Visibility.Visible;
             reset.Start();
+            COUNTDOWN = reset.DurationSeconds;
             main.BeginRest();
             if (config.options.General.Data)
             {
-                statistic.Add(StatisticType.ResetTime, config.options.General.RestTime);
+                statistic.Add(StatisticType.ResetTime, reset.DurationSeconds);
             }
         }
         private void busyCommand_action(object obj)

@@ -87,6 +87,18 @@ namespace ProjectEye
                 var config = (ConfigService)serviceCollection.GetInstance(typeof(ConfigService).FullName);
                 if (main.UnconfirmedTime < TimeSpan.FromMinutes(59))
                     throw new Exception("Unclean exit gap was not recovered");
+                main.Pause();
+                config.options.General.RestTime = 20;
+                var minutes = new[] { 0, 20, 30, 45, 60 };
+                var expected = new[] { 20, 60, 90, 135, 180 };
+                for (int i = 0; i < minutes.Length; i++)
+                    if (MainService.CalculateRestSeconds(TimeSpan.FromMinutes(minutes[i]), 20) != expected[i])
+                        throw new Exception("Proportional rest duration is incorrect");
+                if (MainService.CalculateRestSeconds(TimeSpan.FromSeconds(1801), 20) != 91 ||
+                    MainService.CalculateRestSeconds(TimeSpan.FromMinutes(1), 90) != 90 ||
+                    main.RecommendedRestSeconds < 90 || main.RecommendedRestSeconds > 93)
+                    throw new Exception("Rest rounding, minimum, or unknown-time exclusion is incorrect");
+                int expectedDuration = main.RecommendedRestSeconds;
                 int completed = 0;
                 rest.RestCompleted += (sender, seconds) => completed++;
                 WindowManager.Show("TipWindow");
@@ -94,7 +106,8 @@ namespace ProjectEye
                 if (windows.Length == 0) throw new Exception("No reminder windows created");
                 var viewModel = (ProjectEye.ViewModels.TipViewModel)windows[0].DataContext;
                 viewModel.resetCommand.Execute(null);
-                if (!rest.IsRunning) throw new Exception("Rest did not start");
+                if (!rest.IsRunning || rest.DurationSeconds != expectedDuration || viewModel.COUNTDOWN != expectedDuration)
+                    throw new Exception("Rest did not start with the proportional duration");
                 main.MarkRestNow();
                 foreach (var window in windows)
                     if (window.IsVisible) throw new Exception("Mark rest left an overlay visible");

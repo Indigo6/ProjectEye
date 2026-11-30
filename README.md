@@ -40,6 +40,8 @@ Windows 客户端基于 .NET Framework / WPF；macOS 客户端是独立的原生
 
 每次 push 或 pull request 都会在 [GitHub Actions](https://github.com/Indigo6/ProjectEye/actions/workflows/build-installers.yml) 中生成临时构建产物；推送 `v*` 标签（例如 `v1.5.0`）后，构建成功的 Windows 与 macOS 包会自动上传到同名 GitHub Release，无需手动下载再上传。
 
+休息时长会随自上次确认休息以来的累计工作时长增长：每工作 30 分钟对应休息 90 秒（例如 45 分钟对应 135 秒、60 分钟对应 180 秒），不足一秒向上取整，且不低于设置中的最低休息时长。跳过、延后和重启保留累计工作时间，完成休息或选择“我刚休息过”后清零；未确认时长不参与计算。此规则用于普通护眼提醒，番茄钟仍使用单独设置的休息时长。
+
 macOS 版本是原生菜单栏应用，支持：
 
 - 工作/休息倒计时、多显示器全屏提醒、预提醒与超时行为；

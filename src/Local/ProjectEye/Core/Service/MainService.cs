@@ -434,6 +434,14 @@ namespace ProjectEye.Core.Service
 
         public TimeSpan KnownWorkTime { get { return savedKnownWork + knownWork.Elapsed; } }
         public TimeSpan UnconfirmedTime { get { return savedUnconfirmed + (unconfirmedSince.HasValue ? DateTime.Now - unconfirmedSince.Value : TimeSpan.Zero); } }
+        // Use whole recorded seconds on both platforms; unknown time is excluded.
+        internal static int CalculateRestSeconds(TimeSpan workTime, int minimum)
+        {
+            double proportional = Math.Ceiling(Math.Floor(Math.Max(0, workTime.TotalSeconds)) / 20);
+            return Math.Max(Math.Max(1, minimum), (int)Math.Min(int.MaxValue, proportional));
+        }
+
+        public int RecommendedRestSeconds { get { return CalculateRestSeconds(KnownWorkTime, config.options.General.RestTime); } }
         public DateTime? LastConfirmedRest { get { return lastConfirmedRest; } }
 
         public event EventHandler OnRestMarked;

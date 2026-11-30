@@ -42,6 +42,8 @@ namespace ProjectEye.Core.Service
 
 
 
+        public int DurationSeconds { get; private set; }
+
         internal bool IsRunning { get { return timer.IsEnabled; } }
 
         public void Init()
@@ -52,7 +54,8 @@ namespace ProjectEye.Core.Service
         /// </summary>
         public void Start()
         {
-            timed = config.options.General.RestTime;
+            DurationSeconds = main.RecommendedRestSeconds;
+            timed = DurationSeconds;
             timer.Start();
             RestStart?.Invoke(this, timed);
         }

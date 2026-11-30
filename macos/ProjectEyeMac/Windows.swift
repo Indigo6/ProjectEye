@@ -120,7 +120,7 @@ final class BreakWindowController: NSWindowController {
         let finishedTitle = NSTextField(labelWithString: "休息完成")
         let finishedButton = ActionButton(title: "休息完成，开始下一轮", handler: {})
         let feedback = NSTextField(labelWithString: "")
-        let workLabel = NSTextField(labelWithString: workSummary)
+        let workLabel = NSTextField(wrappingLabelWithString: workSummary)
         let snoozeStatus = NSTextField(labelWithString: "")
         restFinishedTitle = finishedTitle
         restFinishedButton = finishedButton
@@ -169,6 +169,8 @@ final class BreakWindowController: NSWindowController {
         workLabel.font = .systemFont(ofSize: 16)
         workLabel.textColor = .secondaryLabelColor
         workLabel.alignment = .center
+        workLabel.maximumNumberOfLines = 3
+        workLabel.lineBreakMode = .byWordWrapping
         views.append(workLabel)
         if settings.resolvedShowReminderFeedback {
             views.append(feedback)
@@ -215,6 +217,7 @@ final class BreakWindowController: NSWindowController {
             stack.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -40),
             reminder.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             feedback.widthAnchor.constraint(lessThanOrEqualToConstant: 720),
+            workLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             finishedTitle.widthAnchor.constraint(lessThanOrEqualToConstant: 760),
             countdownLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 300)
         ])
@@ -359,7 +362,7 @@ final class PreferencesWindowController: NSWindowController {
 
         tabs.addTabViewItem(tab(title: "通用", rows: [
             row("提醒间隔（分钟）", workMinutes),
-            row("休息时长（秒）", restSeconds),
+            row("最低休息时长（秒）", restSeconds),
             single(reminders), single(sound),
             row("自定义声音路径", soundPath),
             single(statistics), single(leaveDetection),

@@ -173,6 +173,11 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 }
                 self.closeBreakWindows()
             }
+            self.beginRest()
+            guard self.remaining == self.recommendedRestSeconds else {
+                fputs("Project Eye rest countdown did not match suggested duration\n", stderr)
+                exit(1)
+            }
             if let resultPath {
                 try? "visible\n".write(toFile: resultPath, atomically: true, encoding: .utf8)
             }
@@ -331,7 +336,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             shouldCountCurrentRest = userIsPresent
             consecutiveSkips = 0
             phase = .resting
-            remaining = settings.restSeconds
+            remaining = recommendedRestSeconds
         }
         breakWindows = NSScreen.screens.map { makeBreakWindow(screen: $0) }
         updateBreakWindows()
@@ -349,7 +354,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         consecutiveSkips = 0
         snoozedMinutes = 0
         phase = .resting
-        remaining = settings.restSeconds
+        remaining = recommendedRestSeconds
         shouldCountCurrentRest = automatic ? userIsPresent : true
         updateBreakWindows()
     }
@@ -597,17 +602,21 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
         SystemActivity.idleSeconds < Double(settings.idleThresholdSeconds)
     }
 
+    private var recommendedRestSeconds: Int {
+        WorkHistoryStore.restSeconds(for: workHistory.knownSeconds, minimum: settings.restSeconds)
+    }
+
     private var workSummary: String {
         let known = workHistory.knownSeconds / 60
         let unknown = workHistory.unconfirmedSeconds / 60
         let last = workHistory.lastConfirmedRest.map {
             DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short)
         } ?? "尚无记录"
-        return "上次休息：\(last)；已记录工作 \(known / 60) 小时 \(known % 60) 分钟；未确认 \(unknown / 60) 小时 \(unknown % 60) 分钟"
+        return "上次休息：\(last)；已记录工作 \(known / 60) 小时 \(known % 60) 分钟；未确认 \(unknown / 60) 小时 \(unknown % 60) 分钟；本次建议休息 \(recommendedRestSeconds) 秒"
     }
 
     private var countdownText: String {
-        let seconds = phase == .waitingForRest ? settings.restSeconds : remaining
+        let seconds = phase == .waitingForRest ? recommendedRestSeconds : remaining
         return format(seconds: seconds)
     }
 
@@ -712,7 +721,7 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
             skipRest: { [weak self] in self?.closePreview() },
             confirmRestFinished: { [weak self] in self?.closePreview() }
         )
-        controller.countdownLabel.stringValue = format(seconds: settings.restSeconds)
+        controller.countdownLabel.stringValue = format(seconds: recommendedRestSeconds)
         previewWindow = controller
         controller.present(animated: settings.animationsEnabled)
         controller.window?.makeKeyAndOrderFront(nil)
@@ -839,6 +848,14 @@ final class ProjectEyeApp: NSObject, NSApplicationDelegate {
                 legacyDefaultStore.settings.resolvedReminderText == AppSettings.defaultReminderText
             else {
                 throw SelfTestError.failed("legacy default reminder migration")
+            }
+            for (work, expected) in [(0, 20), (1200, 60), (1800, 90), (2700, 135), (3600, 180), (1801, 91)] {
+                guard WorkHistoryStore.restSeconds(for: work, minimum: 20) == expected else {
+                    throw SelfTestError.failed("proportional rest duration")
+                }
+            }
+            guard WorkHistoryStore.restSeconds(for: 60, minimum: 90) == 90 else {
+                throw SelfTestError.failed("minimum rest duration")
             }
             let statistics = StatisticsStore(baseDirectory: temporary)
             let history = WorkHistoryStore(baseDirectory: temporary)

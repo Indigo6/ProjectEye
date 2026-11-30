@@ -20,7 +20,7 @@
 
     <sys:String x:Key="Lang_General">常规</sys:String>
     <sys:String x:Key="Lang_Notificationinterval">提醒间隔</sys:String>
-    <sys:String x:Key="Lang_Breaktimelength">休息时长</sys:String>
+    <sys:String x:Key="Lang_Breaktimelength">最低休息时长</sys:String>
     <sys:String x:Key="Lang_Autostartatboot">开机启动</sys:String>
     <sys:String x:Key="Lang_Soundforbreakend">休息结束提示音</sys:String>
     <sys:String x:Key="Lang_Statisticsanalysis">数据建议</sys:String>
@@ -247,4 +247,5 @@
     <sys:String x:Key="Lang_Learnmore">了解更多</sys:String>
     <sys:String x:Key="Lang_HandleTimeoutAutoRest">超时未选择时进入休息状态</sys:String>
 
+    <sys:String x:Key="Lang_RecommendedRest">；本次建议休息 {0} 秒</sys:String>
 </ResourceDictionary>
